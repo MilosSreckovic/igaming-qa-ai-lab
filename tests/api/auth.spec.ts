@@ -53,6 +53,21 @@ test.describe('Registration', () => {
     expect(res.status()).toBe(409);
     expect((await res.json()).error).toBe('USERNAME_TAKEN');
   });
+
+  // Found by the AI exploratory session (BUG-04): look-alike accounts allow impersonation.
+  for (const lookAlike of ['PLAYER1', 'Player1', 'pLaYeR1']) {
+    test(`rejects "${lookAlike}" because it differs from "player1" only by letter case`, async ({ api }) => {
+      const res = await api.post('/api/register', { username: lookAlike, password: 'Password1', birthDate: '1990-01-01' });
+      expect(res.status()).toBe(409);
+      expect((await res.json()).error).toBe('USERNAME_TAKEN');
+    });
+  }
+
+  test('a case-variant of a new username is also rejected', async ({ api }) => {
+    expect((await api.post('/api/register', { username: 'Alice_QA', password: 'Password1', birthDate: '1990-01-01' })).status()).toBe(201);
+    const res = await api.post('/api/register', { username: 'alice_qa', password: 'Password1', birthDate: '1990-01-01' });
+    expect(res.status()).toBe(409);
+  });
 });
 
 test.describe('Login and session', () => {

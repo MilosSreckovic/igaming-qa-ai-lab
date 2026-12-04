@@ -5,7 +5,7 @@ AI-assisted QA for an iGaming product, built with **Claude Code**, **Playwright*
 The repository contains:
 
 1. **Nebula Casino**: a small demo casino app used as the system under test. It uses virtual credits only and has no real money.
-2. **Playwright test suite**: 83 API tests and 28 E2E tests for accounts, wallet, game and responsible-gaming rules.
+2. **Playwright test suite**: 93 API tests and 28 E2E tests for accounts, wallet, game and responsible-gaming rules.
 3. **AI-assisted testing**: Claude explores the app through Playwright MCP, a custom MCP server lets it control test data, and five seeded bugs (switched off by default) give it something to find.
 
 > Status: steps 1–3 of 4 are done. See the [roadmap](#roadmap).
@@ -20,9 +20,10 @@ The repository contains:
 | Seeded bugs | [`src/server/bugs.ts`](src/server/bugs.ts) | 5 realistic iGaming defects, enabled with `npm run dev:buggy` |
 
 ```
-npm test           -> 111 passed      (correct app)
-npm run test:buggy -> 6 failed        (the suite catches 3 of the 5 seeded bugs)
-/explore           -> the AI session hunts for the other 2
+npm test           -> 121 passed      (correct app)
+npm run test:buggy -> 14 failed       (the suite catches all 5 seeded bugs)
+/explore           -> the AI session found all 5 on its own, including the 2 the
+                      scripted suite had missed; those became regression tests
 ```
 
 Full walkthrough: [docs/ai-assisted-testing.md](docs/ai-assisted-testing.md). Bug list (spoilers): [docs/seeded-bugs.md](docs/seeded-bugs.md).
@@ -87,7 +88,8 @@ npm run report                    # open the last HTML report
 
 | Suite | What it covers |
 |---|---|
-| `tests/api/auth` | registration rules, **age boundary (turns 18 today / tomorrow)**, login, sessions, no password data in responses |
+| `tests/api/errors` | malformed requests get a clean JSON error without stack traces or file paths |
+| `tests/api/auth` | registration rules, **look-alike usernames**, **age boundary (turns 18 today / tomorrow)**, login, sessions, no password data in responses |
 | `tests/api/wallet` | deposit and withdrawal rules, boundaries, **ledger replay** (every `balanceAfter` must match) |
 | `tests/api/slot` | **data-driven paytable** with forced reels, bet limits, bet/win ledger entries, seeded RNG |
 | `tests/api/limits` | daily deposit limit boundaries, cool-off break rules, **a break can never be shortened** |

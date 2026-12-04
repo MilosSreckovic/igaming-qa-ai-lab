@@ -1,0 +1,262 @@
+import express, { type NextFunction, type Request, type Response } from 'express';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  addTransaction,
+  createPlayer,
+  createSession,
+  depositedToday,
+  endSession,
+  getPlayer,
+  getPlayerByToken,
+  isCoolOffActive,
+  resetStore,
+  verifyLogin,
+  type Player,
+} from './store.js';
+import {
+  MAX_BET,
+  MIN_BET,
+  PAYTABLE,
+  SYMBOLS,
+  TWO_STARS_MULTIPLIER,
+  forceNextSpin,
+  isSlotSymbol,
+  payoutMultiplier,
+  setSeed,
+  spinReels,
+} from './slot.js';
+
+export const MAX_DEPOSIT = 10_000;
+export const COOL_OFF_HOURS = [1, 24, 168];
+const MIN_AGE = 18;
+
+const publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public');
+
+function fail(res: Response, status: number, error: string, message: string) {
+  res.status(status).json({ error, message });
+}
+
+function isPositiveInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0;
+}
+
+function ageOn(birthDate: Date, today: Date): number {
+  let age = today.getUTCFullYear() - birthDate.getUTCFullYear();
+  const monthDiff = today.getUTCMonth() - birthDate.getUTCMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getUTCDate() < birthDate.getUTCDate())) age--;
+  return age;
+}
+
+function bearerToken(req: Request): string | undefined {
+  const header = req.header('authorization');
+  return header?.startsWith('Bearer ') ? header.slice(7) : undefined;
+}
+
+function requireAuth(req: Request, res: Response, next: NextFunction) {
+  const token = bearerToken(req);
+  const player = token ? getPlayerByToken(token) : undefined;
+  if (!player) return fail(res, 401, 'UNAUTHORIZED', 'Log in first.');
+  res.locals.player = player;
+  res.locals.token = token;
+  next();
+}
+
+const currentPlayer = (res: Response) => res.locals.player as Player;
+
+function publicProfile(player: Player) {
+  return {
+    username: player.username,
+    balance: player.balance,
+    currency: 'CR',
+    limits: player.limits,
+    depositedToday: depositedToday(player),
+  };
+}
+
+export function createApp({ testApi = true } = {}) {
+  const app = express();
+  app.use(express.json());
+  app.use(express.static(publicDir));
+
+  // ---------- Auth ----------
+  app.post('/api/register', (req, res) => {
+    const { username, password, birthDate } = req.body ?? {};
+    if (typeof username !== 'string' || !/^[a-z0-9_]{3,20}$/i.test(username)) {
+      return fail(res, 422, 'INVALID_USERNAME', 'Username must be 3-20 letters, digits or underscores.');
+    }
+    if (typeof password !== 'string' || password.length < 8) {
+      return fail(res, 422, 'WEAK_PASSWORD', 'Password must have at least 8 characters.');
+    }
+    const birth = typeof birthDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(birthDate) ? new Date(birthDate) : null;
+    if (!birth || Number.isNaN(birth.getTime())) {
+      return fail(res, 422, 'INVALID_BIRTH_DATE', 'Birth date must be in YYYY-MM-DD format.');
+    }
+    if (ageOn(birth, new Date()) < MIN_AGE) {
+      return fail(res, 403, 'UNDERAGE', `You must be at least ${MIN_AGE} years old to play.`);
+    }
+    if (getPlayer(username)) return fail(res, 409, 'USERNAME_TAKEN', 'This username is already taken.');
+    createPlayer(username, password, birthDate);
+    res.status(201).json({ username });
+  });
+
+  app.post('/api/login', (req, res) => {
+    const { username, password } = req.body ?? {};
+    const player = typeof username === 'string' && typeof password === 'string' ? verifyLogin(username, password) : undefined;
+    if (!player) return fail(res, 401, 'INVALID_CREDENTIALS', 'Wrong username or password.');
+    res.json({ token: createSession(player.username), username: player.username });
+  });
+
+  app.post('/api/logout', requireAuth, (_req, res) => {
+    endSession(res.locals.token as string);
+    res.status(204).end();
+  });
+
+  app.get('/api/me', requireAuth, (_req, res) => {
+    res.json(publicProfile(currentPlayer(res)));
+  });
+
+  // ---------- Lobby ----------
+  app.get('/api/games', (_req, res) => {
+    res.json([
+      { id: 'nebula-reels', name: 'Nebula Reels', type: 'slot', status: 'available', minBet: MIN_BET, maxBet: MAX_BET },
+      { id: 'orbit-roulette', name: 'Orbit Roulette', type: 'table', status: 'coming_soon' },
+      { id: 'meteor-cards', name: 'Meteor Cards', type: 'cards', status: 'coming_soon' },
+    ]);
+  });
+
+  // ---------- Wallet ----------
+  app.get('/api/wallet', requireAuth, (_req, res) => {
+    const player = currentPlayer(res);
+    res.json({ balance: player.balance, currency: 'CR' });
+  });
+
+  app.post('/api/wallet/deposit', requireAuth, (req, res) => {
+    const player = currentPlayer(res);
+    const { amount } = req.body ?? {};
+    if (isCoolOffActive(player)) return fail(res, 403, 'COOL_OFF_ACTIVE', 'Deposits are blocked during your break.');
+    if (!isPositiveInt(amount) || amount > MAX_DEPOSIT) {
+      return fail(res, 422, 'INVALID_AMOUNT', `Amount must be a whole number from 1 to ${MAX_DEPOSIT}.`);
+    }
+    const limit = player.limits.dailyDepositLimit;
+    if (limit !== null && depositedToday(player) + amount > limit) {
+      return fail(res, 422, 'DEPOSIT_LIMIT_EXCEEDED', `This deposit would exceed your daily limit of ${limit} CR.`);
+    }
+    const tx = addTransaction(player, 'deposit', amount);
+    res.status(201).json({ transaction: tx, balance: player.balance });
+  });
+
+  app.post('/api/wallet/withdraw', requireAuth, (req, res) => {
+    const player = currentPlayer(res);
+    const { amount } = req.body ?? {};
+    if (!isPositiveInt(amount)) return fail(res, 422, 'INVALID_AMOUNT', 'Amount must be a positive whole number.');
+    if (amount > player.balance) return fail(res, 422, 'INSUFFICIENT_FUNDS', 'Not enough credits.');
+    const tx = addTransaction(player, 'withdrawal', amount);
+    res.status(201).json({ transaction: tx, balance: player.balance });
+  });
+
+  app.get('/api/transactions', requireAuth, (_req, res) => {
+    res.json([...currentPlayer(res).transactions].reverse());
+  });
+
+  // ---------- Responsible gambling ----------
+  app.put('/api/limits', requireAuth, (req, res) => {
+    const player = currentPlayer(res);
+    const { dailyDepositLimit } = req.body ?? {};
+    if (dailyDepositLimit !== null && (!isPositiveInt(dailyDepositLimit) || dailyDepositLimit > MAX_DEPOSIT)) {
+      return fail(res, 422, 'INVALID_LIMIT', `Limit must be null or a whole number from 1 to ${MAX_DEPOSIT}.`);
+    }
+    player.limits.dailyDepositLimit = dailyDepositLimit;
+    res.json(player.limits);
+  });
+
+  app.post('/api/limits/cool-off', requireAuth, (req, res) => {
+    const player = currentPlayer(res);
+    const { hours } = req.body ?? {};
+    if (!COOL_OFF_HOURS.includes(hours)) {
+      return fail(res, 422, 'INVALID_COOL_OFF', `Choose one of: ${COOL_OFF_HOURS.join(', ')} hours.`);
+    }
+    player.limits.coolOffUntil = new Date(Date.now() + hours * 3_600_000).toISOString();
+    res.json(player.limits);
+  });
+
+  // ---------- Game ----------
+  app.get('/api/games/nebula-reels/paytable', (_req, res) => {
+    res.json({ symbols: SYMBOLS, threeOfAKind: PAYTABLE, twoStars: TWO_STARS_MULTIPLIER, minBet: MIN_BET, maxBet: MAX_BET });
+  });
+
+  app.post('/api/games/nebula-reels/spin', requireAuth, (req, res) => {
+    const player = currentPlayer(res);
+    const { bet } = req.body ?? {};
+    if (isCoolOffActive(player)) return fail(res, 403, 'COOL_OFF_ACTIVE', 'Playing is blocked during your break.');
+    if (!isPositiveInt(bet) || bet < MIN_BET || bet > MAX_BET) {
+      return fail(res, 422, 'INVALID_BET', `Bet must be a whole number from ${MIN_BET} to ${MAX_BET}.`);
+    }
+    if (bet > player.balance) return fail(res, 422, 'INSUFFICIENT_FUNDS', 'Not enough credits for this bet.');
+
+    const reels = spinReels();
+    const win = bet * payoutMultiplier(reels);
+    const roundId = `r-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+    addTransaction(player, 'bet', bet, { game: 'nebula-reels', roundId });
+    if (win > 0) addTransaction(player, 'win', win, { game: 'nebula-reels', roundId, reels });
+    res.json({ roundId, reels, bet, win, balance: player.balance });
+  });
+
+  // ---------- Test API (test data control for automation and the MCP server) ----------
+  if (testApi) {
+    const test = express.Router();
+
+    test.post('/reset', (_req, res) => {
+      resetStore();
+      res.status(204).end();
+    });
+
+    test.post('/players/:username/balance', (req, res) => {
+      const player = getPlayer(req.params.username);
+      const { balance } = req.body ?? {};
+      if (!player) return fail(res, 404, 'PLAYER_NOT_FOUND', 'No such player.');
+      if (typeof balance !== 'number' || !Number.isInteger(balance) || balance < 0) {
+        return fail(res, 422, 'INVALID_BALANCE', 'Balance must be a whole number >= 0.');
+      }
+      player.balance = balance;
+      res.json({ username: player.username, balance });
+    });
+
+    test.get('/players/:username', (req, res) => {
+      const player = getPlayer(req.params.username);
+      if (!player) return fail(res, 404, 'PLAYER_NOT_FOUND', 'No such player.');
+      res.json({ ...publicProfile(player), transactions: player.transactions });
+    });
+
+    test.post('/players/:username/limits', (req, res) => {
+      const player = getPlayer(req.params.username);
+      if (!player) return fail(res, 404, 'PLAYER_NOT_FOUND', 'No such player.');
+      const { dailyDepositLimit, coolOffUntil } = req.body ?? {};
+      if (dailyDepositLimit !== undefined) player.limits.dailyDepositLimit = dailyDepositLimit;
+      if (coolOffUntil !== undefined) player.limits.coolOffUntil = coolOffUntil;
+      res.json(player.limits);
+    });
+
+    test.post('/rng/seed', (req, res) => {
+      const { seed } = req.body ?? {};
+      if (typeof seed !== 'number' || !Number.isInteger(seed)) return fail(res, 422, 'INVALID_SEED', 'Seed must be an integer.');
+      setSeed(seed);
+      res.status(204).end();
+    });
+
+    test.post('/rng/force', (req, res) => {
+      const { reels } = req.body ?? {};
+      if (!Array.isArray(reels) || reels.length !== 3 || !reels.every(isSlotSymbol)) {
+        return fail(res, 422, 'INVALID_REELS', `Reels must be 3 of: ${SYMBOLS.join(', ')}.`);
+      }
+      forceNextSpin(reels);
+      res.status(204).end();
+    });
+
+    app.use('/api/test', test);
+  }
+
+  app.use('/api', (_req, res) => fail(res, 404, 'NOT_FOUND', 'Unknown endpoint.'));
+
+  return app;
+}

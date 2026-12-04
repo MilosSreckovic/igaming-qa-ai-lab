@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nebula Casino (demo)</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="demo-banner" data-testid="demo-banner">Demo app for QA practice. Virtual credits only, no real money.</div>
+
+  <header class="topbar" data-testid="topbar" hidden>
+    <span class="logo">Nebula Casino</span>
+    <nav>
+      <button type="button" data-view="lobby" data-testid="nav-lobby">Lobby</button>
+      <button type="button" data-view="wallet" data-testid="nav-wallet">Wallet</button>
+      <button type="button" data-view="limits" data-testid="nav-limits">Limits</button>
+    </nav>
+    <span class="balance">Balance: <strong data-testid="header-balance">0</strong> CR</span>
+    <span class="user" data-testid="header-username"></span>
+    <button type="button" id="logout" data-testid="logout-button">Log out</button>
+  </header>
+
+  <main>
+    <p class="toast" role="status" data-testid="toast" hidden></p>
+
+    <!-- Auth -->
+    <section id="view-auth" class="view card-grid">
+      <form id="login-form" class="card" data-testid="login-form">
+        <h2>Log in</h2>
+        <label>Username <input name="username" autocomplete="username" required data-testid="login-username"></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" required data-testid="login-password"></label>
+        <button type="submit" data-testid="login-submit">Log in</button>
+        <p class="error" role="alert" data-testid="login-error" hidden></p>
+      </form>
+
+      <form id="register-form" class="card" data-testid="register-form">
+        <h2>Create account</h2>
+        <label>Username <input name="username" required data-testid="register-username"></label>
+        <label>Password <input name="password" type="password" autocomplete="new-password" required data-testid="register-password"></label>
+        <label>Date of birth <input name="birthDate" type="date" required data-testid="register-birthdate"></label>
+        <button type="submit" data-testid="register-submit">Create account</button>
+        <p class="error" role="alert" data-testid="register-error" hidden></p>
+      </form>
+    </section>
+
+    <!-- Lobby -->
+    <section id="view-lobby" class="view" hidden>
+      <h2>Lobby</h2>
+      <ul class="games" data-testid="game-list"></ul>
+    </section>
+
+    <!-- Game -->
+    <section id="view-game" class="view" hidden>
+      <h2>Nebula Reels</h2>
+      <div class="reels" data-testid="reels">
+        <span class="reel" data-testid="reel-0">?</span>
+        <span class="reel" data-testid="reel-1">?</span>
+        <span class="reel" data-testid="reel-2">?</span>
+      </div>
+      <form id="spin-form" class="spin-controls">
+        <label>Bet (CR) <input name="bet" type="number" min="1" max="100" step="1" value="1" required data-testid="bet-input"></label>
+        <button type="submit" data-testid="spin-button">Spin</button>
+      </form>
+      <p class="result" data-testid="spin-result" aria-live="polite"></p>
+      <p class="error" role="alert" data-testid="game-error" hidden></p>
+      <details>
+        <summary>Paytable</summary>
+        <ul data-testid="paytable"></ul>
+      </details>
+    </section>
+
+    <!-- Wallet -->
+    <section id="view-wallet" class="view" hidden>
+      <h2>Wallet</h2>
+      <p>Balance: <strong data-testid="wallet-balance">0</strong> CR</p>
+      <div class="card-grid">
+        <form id="deposit-form" class="card">
+          <h3>Deposit</h3>
+          <label>Amount <input name="amount" type="number" min="1" step="1" required data-testid="deposit-amount"></label>
+          <button type="submit" data-testid="deposit-submit">Deposit</button>
+        </form>
+        <form id="withdraw-form" class="card">
+          <h3>Withdraw</h3>
+          <label>Amount <input name="amount" type="number" min="1" step="1" required data-testid="withdraw-amount"></label>
+          <button type="submit" data-testid="withdraw-submit">Withdraw</button>
+        </form>
+      </div>
+      <p class="error" role="alert" data-testid="wallet-error" hidden></p>
+      <h3>Transactions</h3>
+      <table data-testid="transactions-table">
+        <thead><tr><th>#</th><th>Type</th><th>Amount</th><th>Balance after</th><th>Time</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <!-- Limits -->
+    <section id="view-limits" class="view" hidden>
+      <h2>Responsible gaming</h2>
+      <div class="card-grid">
+        <form id="limit-form" class="card">
+          <h3>Daily deposit limit</h3>
+          <p>Current limit: <strong data-testid="current-limit">none</strong></p>
+          <p>Deposited today: <strong data-testid="deposited-today">0</strong> CR</p>
+          <label>New limit (CR, empty = no limit) <input name="limit" type="number" min="1" step="1" data-testid="limit-input"></label>
+          <button type="submit" data-testid="limit-submit">Save limit</button>
+        </form>
+        <form id="cooloff-form" class="card">
+          <h3>Take a break</h3>
+          <p>Status: <strong data-testid="cooloff-status">not active</strong></p>
+          <label>Length
+            <select name="hours" data-testid="cooloff-select">
+              <option value="1">1 hour</option>
+              <option value="24">24 hours</option>
+              <option value="168">7 days</option>
+            </select>
+          </label>
+          <button type="submit" data-testid="cooloff-submit">Start break</button>
+        </form>
+      </div>
+      <p class="error" role="alert" data-testid="limits-error" hidden></p>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

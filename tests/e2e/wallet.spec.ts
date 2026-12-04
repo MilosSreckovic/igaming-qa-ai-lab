@@ -36,9 +36,11 @@ test.describe('Wallet', () => {
     await shell.expectBalance(500);
   });
 
-  test('the transactions list is newest first', async ({ wallet }) => {
+  test('the transactions list is newest first', async ({ wallet, shell }) => {
     await wallet.deposit(10);
+    await shell.expectBalance(510); // let the first deposit finish before typing the next
     await wallet.deposit(20);
+    await shell.expectBalance(530);
     await expect(wallet.transactionRows).toHaveCount(2);
     await expect(wallet.transactionRows.first()).toContainText('20');
   });

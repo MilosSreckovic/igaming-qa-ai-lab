@@ -19,7 +19,11 @@ test.describe('Responsible gaming', () => {
   test('"deposited today" follows the deposits made', async ({ shell, wallet, limits }) => {
     await shell.goTo('wallet');
     await wallet.deposit(30);
+    // Wait for the first deposit to finish: the form is cleared when the response arrives,
+    // which would otherwise wipe the amount typed for the second deposit.
+    await shell.expectBalance(530);
     await wallet.deposit(20);
+    await shell.expectBalance(550);
     await shell.goTo('limits');
     await expect(limits.depositedToday).toHaveText('50');
   });

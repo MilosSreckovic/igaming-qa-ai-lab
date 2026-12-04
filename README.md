@@ -1,6 +1,11 @@
 # iGaming QA AI Lab
 
+[![Tests](https://github.com/MilosSreckovic/igaming-qa-ai-lab/actions/workflows/tests.yml/badge.svg)](https://github.com/MilosSreckovic/igaming-qa-ai-lab/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 AI-assisted QA for an iGaming product, built with **Claude Code**, **Playwright** and **MCP** (Model Context Protocol).
+
+**Live test report:** https://milossreckovic.github.io/igaming-qa-ai-lab/ (published by CI on every push to `main`)
 
 The repository contains:
 
@@ -8,7 +13,9 @@ The repository contains:
 2. **Playwright test suite**: 93 API tests and 28 E2E tests for accounts, wallet, game and responsible-gaming rules.
 3. **AI-assisted testing**: Claude explores the app through Playwright MCP, a custom MCP server lets it control test data, and five seeded bugs (switched off by default) give it something to find.
 
-> Status: steps 1–3 of 4 are done. See the [roadmap](#roadmap).
+4. **CI and reporting**: GitHub Actions runs the type check and the suite on every push, checks that the suite still **fails** against the buggy app, and publishes the HTML report on GitHub Pages.
+
+> Status: all four steps are done. See the [roadmap](#roadmap).
 
 ## AI-assisted testing in one minute
 
@@ -102,6 +109,15 @@ How the suite is built:
 - **API-driven setup**: tests set balances and limits through the API and verify the result in the UI. This is faster and less flaky than clicking through setup.
 - Tests run one at a time because the app keeps its state in memory.
 
+### Continuous integration
+
+[`.github/workflows/tests.yml`](.github/workflows/tests.yml) runs on every push and pull request:
+
+1. `npm ci` and the TypeScript type check
+2. the full suite against the correct app, which must be **all green**
+3. the same suite against the app with the 5 seeded bugs, which must **fail**. If it ever passes, the suite has stopped catching the bugs and the build goes red.
+4. the HTML report is uploaded as an artifact, and on `main` it is published to GitHub Pages
+
 ### Bugs found by this suite
 
 Building the suite and the MCP tooling found real defects in the demo app, and all of them are fixed:
@@ -144,7 +160,7 @@ playwright.config.ts
 - [x] **1. Demo app**: accounts, wallet, slot with controllable RNG, responsible-gaming limits, test API
 - [x] **2. Playwright tests**: E2E and API suites, Page Object Model, fixtures, data-driven tests
 - [x] **3. AI-assisted QA**: Playwright MCP exploratory sessions, a custom MCP server for test data, and seeded bugs for the AI to find
-- [ ] **4. CI and reporting**: GitHub Actions, HTML report on GitHub Pages
+- [x] **4. CI and reporting**: GitHub Actions, HTML report on GitHub Pages
 
 ## Disclaimer
 

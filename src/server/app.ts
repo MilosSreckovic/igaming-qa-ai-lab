@@ -89,7 +89,8 @@ export function createApp({ testApi = true } = {}) {
       return fail(res, 422, 'WEAK_PASSWORD', 'Password must have at least 8 characters.');
     }
     const birth = typeof birthDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(birthDate) ? new Date(birthDate) : null;
-    if (!birth || Number.isNaN(birth.getTime())) {
+    // Round-trip check: JS silently turns 1990-02-31 into 1990-03-03.
+    if (!birth || Number.isNaN(birth.getTime()) || birth.toISOString().slice(0, 10) !== birthDate) {
       return fail(res, 422, 'INVALID_BIRTH_DATE', 'Birth date must be in YYYY-MM-DD format.');
     }
     if (ageOn(birth, new Date()) < MIN_AGE) {
@@ -176,7 +177,10 @@ export function createApp({ testApi = true } = {}) {
     if (!COOL_OFF_HOURS.includes(hours)) {
       return fail(res, 422, 'INVALID_COOL_OFF', `Choose one of: ${COOL_OFF_HOURS.join(', ')} hours.`);
     }
-    player.limits.coolOffUntil = new Date(Date.now() + hours * 3_600_000).toISOString();
+    const requested = new Date(Date.now() + hours * 3_600_000);
+    // A running break can be extended but never shortened.
+    const current = player.limits.coolOffUntil ? new Date(player.limits.coolOffUntil) : null;
+    player.limits.coolOffUntil = (current && current > requested ? current : requested).toISOString();
     res.json(player.limits);
   });
 

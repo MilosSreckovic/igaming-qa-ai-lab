@@ -5,10 +5,10 @@ AI-assisted QA for an iGaming product, built with **Claude Code**, **Playwright*
 The repository contains:
 
 1. **Nebula Casino**: a small demo casino app used as the system under test. It uses virtual credits only and has no real money.
-2. **Playwright test suite** *(coming next)*: E2E and API tests for wallet, game and responsible-gaming rules.
+2. **Playwright test suite**: 83 API tests and 28 E2E tests for accounts, wallet, game and responsible-gaming rules.
 3. **AI-assisted testing** *(planned)*: Claude explores the app through Playwright MCP, and a custom MCP server lets it control test data.
 
-> Status: step 1 of 4 is done (demo app). See the [roadmap](#roadmap).
+> Status: steps 1 and 2 of 4 are done (demo app and Playwright tests). See the [roadmap](#roadmap).
 
 ## Demo app: Nebula Casino
 
@@ -58,6 +58,38 @@ Symbols: `comet`, `moon`, `planet`, `rocket`, `star`.
 
 Controlling the RNG and test data is what makes casino logic testable. Without it, a test that checks a 100× win could not be run on demand.
 
+## Tests
+
+```bash
+npx playwright install chromium   # once
+npm test                          # everything (starts its own server on port 3100)
+npm run test:api                  # API tests only
+npm run test:e2e                  # browser tests only
+npm run report                    # open the last HTML report
+```
+
+| Suite | What it covers |
+|---|---|
+| `tests/api/auth` | registration rules, **age boundary (turns 18 today / tomorrow)**, login, sessions, no password data in responses |
+| `tests/api/wallet` | deposit and withdrawal rules, boundaries, **ledger replay** (every `balanceAfter` must match) |
+| `tests/api/slot` | **data-driven paytable** with forced reels, bet limits, bet/win ledger entries, seeded RNG |
+| `tests/api/limits` | daily deposit limit boundaries, cool-off break rules, **a break can never be shortened** |
+| `tests/e2e/*` | login, registration, wallet, slot and responsible-gaming flows through the real UI |
+
+How the suite is built:
+- **Page Object Model** in `tests/support/pages.ts`: selectors are in one place, specs read like user stories.
+- **Fixtures** in `tests/fixtures.ts`: every test starts from reset seed data. `player` is an API client logged in as `player1`, and `loggedInPage` is a browser already on the lobby.
+- **Deterministic randomness**: tests force the slot result or seed the RNG through the test API instead of hoping for a win.
+- **API-driven setup**: tests set balances and limits through the API and verify the result in the UI. This is faster and less flaky than clicking through setup.
+- Tests run one at a time because the app keeps its state in memory.
+
+### Bugs found by this suite
+
+The suite found two real defects in the demo app while it was being written, and both are fixed:
+
+1. **Impossible birth date accepted**: `1990-02-31` was silently converted to 3 March because JavaScript rolls the date over. Fixed with a round-trip check.
+2. **Cool-off break could be shortened**: starting a 1 hour break while on a 7 day break replaced the longer one. A running break can now only be extended.
+
 ## Project structure
 
 ```
@@ -68,12 +100,18 @@ src/server/
   rng.ts     seeded RNG (mulberry32)
   seed.ts    test players
 public/      frontend (plain HTML/CSS/JS with data-testid attributes)
+tests/
+  api/       API specs
+  e2e/       browser specs
+  support/   API client and Page Objects
+  fixtures.ts
+playwright.config.ts
 ```
 
 ## Roadmap
 
 - [x] **1. Demo app**: accounts, wallet, slot with controllable RNG, responsible-gaming limits, test API
-- [ ] **2. Playwright tests**: E2E and API suites, Page Object Model, fixtures, data-driven tests
+- [x] **2. Playwright tests**: E2E and API suites, Page Object Model, fixtures, data-driven tests
 - [ ] **3. AI-assisted QA**: Playwright MCP exploratory sessions, a custom MCP server for test data, and seeded bugs for the AI to find
 - [ ] **4. CI and reporting**: GitHub Actions, HTML report on GitHub Pages
 

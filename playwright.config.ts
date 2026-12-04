@@ -2,6 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 // A separate port so test runs never touch a dev server you have open on 3000.
 const PORT = 3100;
+// `npm run test:buggy` runs the same suite against the app with every seeded bug on.
+const BUGS = process.env.BUGS ?? (process.env.npm_lifecycle_event === 'test:buggy' ? 'all' : '');
 
 export default defineConfig({
   testDir: './tests',
@@ -24,8 +26,9 @@ export default defineConfig({
   webServer: {
     command: 'npm run start',
     url: `http://localhost:${PORT}/api/games`,
-    env: { PORT: String(PORT) },
-    reuseExistingServer: !process.env.CI,
+    env: { PORT: String(PORT), BUGS },
+    // Never reuse: a leftover server could have a different set of bugs enabled.
+    reuseExistingServer: false,
     timeout: 30_000,
   },
 });

@@ -6,9 +6,26 @@ The repository contains:
 
 1. **Nebula Casino**: a small demo casino app used as the system under test. It uses virtual credits only and has no real money.
 2. **Playwright test suite**: 83 API tests and 28 E2E tests for accounts, wallet, game and responsible-gaming rules.
-3. **AI-assisted testing** *(planned)*: Claude explores the app through Playwright MCP, and a custom MCP server lets it control test data.
+3. **AI-assisted testing**: Claude explores the app through Playwright MCP, a custom MCP server lets it control test data, and five seeded bugs (switched off by default) give it something to find.
 
-> Status: steps 1 and 2 of 4 are done (demo app and Playwright tests). See the [roadmap](#roadmap).
+> Status: steps 1–3 of 4 are done. See the [roadmap](#roadmap).
+
+## AI-assisted testing in one minute
+
+| Piece | File | Role |
+|---|---|---|
+| Custom MCP server | [`mcp/test-data-server.ts`](mcp/test-data-server.ts) | 7 tools: `reset_test_data`, `get_player`, `set_balance`, `set_limits`, `seed_rng`, `force_next_spin`, `check_ledger` |
+| Playwright MCP | [`.mcp.json`](.mcp.json) | Lets Claude drive the browser like a player |
+| Test charter | [`.claude/commands/explore.md`](.claude/commands/explore.md) | `/explore`: black-box rules, heuristics, bug report format |
+| Seeded bugs | [`src/server/bugs.ts`](src/server/bugs.ts) | 5 realistic iGaming defects, enabled with `npm run dev:buggy` |
+
+```
+npm test           -> 111 passed      (correct app)
+npm run test:buggy -> 6 failed        (the suite catches 3 of the 5 seeded bugs)
+/explore           -> the AI session hunts for the other 2
+```
+
+Full walkthrough: [docs/ai-assisted-testing.md](docs/ai-assisted-testing.md). Bug list (spoilers): [docs/seeded-bugs.md](docs/seeded-bugs.md).
 
 ## Demo app: Nebula Casino
 
@@ -85,10 +102,15 @@ How the suite is built:
 
 ### Bugs found by this suite
 
-The suite found two real defects in the demo app while it was being written, and both are fixed:
+Building the suite and the MCP tooling found real defects in the demo app, and all of them are fixed:
 
 1. **Impossible birth date accepted**: `1990-02-31` was silently converted to 3 March because JavaScript rolls the date over. Fixed with a round-trip check.
 2. **Cool-off break could be shortened**: starting a 1 hour break while on a 7 day break replaced the longer one. A running break can now only be extended.
+3. **Look-alike usernames**: `PLAYER1` could register next to `player1`. Usernames are now unique regardless of case.
+4. **Stack trace on malformed JSON**: Express's default error page leaked internal paths. The API now returns a JSON `400`.
+5. **Test data leaking between tests**: a forced spin survived `POST /api/test/reset`. The reset now clears the slot state too.
+
+Items 3 and 4 were kept as switchable seeded bugs, because they are exactly the kind the scripted suite does not catch.
 
 ## Project structure
 
@@ -99,7 +121,14 @@ src/server/
   slot.ts    Nebula Reels rules and paytable
   rng.ts     seeded RNG (mulberry32)
   seed.ts    test players
+  bugs.ts    seeded-bug switches (off by default)
 public/      frontend (plain HTML/CSS/JS with data-testid attributes)
+mcp/
+  test-data-server.ts   custom MCP server (stdio)
+  check-servers.ts      npm run mcp:check, a smoke test for both MCP servers
+.mcp.json               MCP servers for Claude Code
+.claude/commands/       /explore test charter
+docs/                   AI testing walkthrough and the seeded-bug list
 tests/
   api/       API specs
   e2e/       browser specs
@@ -112,7 +141,7 @@ playwright.config.ts
 
 - [x] **1. Demo app**: accounts, wallet, slot with controllable RNG, responsible-gaming limits, test API
 - [x] **2. Playwright tests**: E2E and API suites, Page Object Model, fixtures, data-driven tests
-- [ ] **3. AI-assisted QA**: Playwright MCP exploratory sessions, a custom MCP server for test data, and seeded bugs for the AI to find
+- [x] **3. AI-assisted QA**: Playwright MCP exploratory sessions, a custom MCP server for test data, and seeded bugs for the AI to find
 - [ ] **4. CI and reporting**: GitHub Actions, HTML report on GitHub Pages
 
 ## Disclaimer

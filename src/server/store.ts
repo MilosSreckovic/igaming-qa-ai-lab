@@ -55,6 +55,12 @@ export function getPlayer(username: string): Player | undefined {
   return players.get(username);
 }
 
+export function usernameTaken(username: string, caseSensitive = false): boolean {
+  if (caseSensitive) return players.has(username);
+  const wanted = username.toLowerCase();
+  return [...players.keys()].some((name) => name.toLowerCase() === wanted);
+}
+
 export function verifyLogin(username: string, password: string): Player | undefined {
   const player = players.get(username);
   if (!player) return undefined;
@@ -80,13 +86,20 @@ export function getPlayerByToken(token: string): Player | undefined {
 
 const CREDITING: Record<TxType, 1 | -1> = { deposit: 1, win: 1, withdrawal: -1, bet: -1 };
 
-export function addTransaction(player: Player, type: TxType, amount: number, meta?: Record<string, unknown>): Transaction {
+export function addTransaction(
+  player: Player,
+  type: TxType,
+  amount: number,
+  meta?: Record<string, unknown>,
+  { recordBalanceBefore = false } = {},
+): Transaction {
+  const before = player.balance;
   player.balance += CREDITING[type] * amount;
   const tx: Transaction = {
     id: nextTxId++,
     type,
     amount,
-    balanceAfter: player.balance,
+    balanceAfter: recordBalanceBefore ? before : player.balance,
     createdAt: new Date().toISOString(),
     ...(meta ? { meta } : {}),
   };

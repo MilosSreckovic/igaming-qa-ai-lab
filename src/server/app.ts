@@ -11,6 +11,7 @@ import {
   getPlayerByToken,
   isCoolOffActive,
   resetStore,
+  usernameTaken,
   verifyLogin,
   type Player,
 } from './store.js';
@@ -23,9 +24,11 @@ import {
   forceNextSpin,
   isSlotSymbol,
   payoutMultiplier,
+  resetSlot,
   setSeed,
   spinReels,
 } from './slot.js';
+import { bug } from './bugs.js';
 
 export const MAX_DEPOSIT = 10_000;
 export const COOL_OFF_HOURS = [1, 24, 168];
@@ -96,7 +99,10 @@ export function createApp({ testApi = true } = {}) {
     if (ageOn(birth, new Date()) < MIN_AGE) {
       return fail(res, 403, 'UNDERAGE', `You must be at least ${MIN_AGE} years old to play.`);
     }
-    if (getPlayer(username)) return fail(res, 409, 'USERNAME_TAKEN', 'This username is already taken.');
+    // Usernames are unique regardless of case, so "PLAYER1" cannot pose as "player1".
+    if (usernameTaken(username, bug('username-case'))) {
+      return fail(res, 409, 'USERNAME_TAKEN', 'This username is already taken.');
+    }
     createPlayer(username, password, birthDate);
     res.status(201).json({ username });
   });
@@ -140,7 +146,8 @@ export function createApp({ testApi = true } = {}) {
       return fail(res, 422, 'INVALID_AMOUNT', `Amount must be a whole number from 1 to ${MAX_DEPOSIT}.`);
     }
     const limit = player.limits.dailyDepositLimit;
-    if (limit !== null && depositedToday(player) + amount > limit) {
+    const alreadyDeposited = bug('limit-bypass') ? 0 : depositedToday(player);
+    if (limit !== null && alreadyDeposited + amount > limit) {
       return fail(res, 422, 'DEPOSIT_LIMIT_EXCEEDED', `This deposit would exceed your daily limit of ${limit} CR.`);
     }
     const tx = addTransaction(player, 'deposit', amount);
@@ -152,7 +159,7 @@ export function createApp({ testApi = true } = {}) {
     const { amount } = req.body ?? {};
     if (!isPositiveInt(amount)) return fail(res, 422, 'INVALID_AMOUNT', 'Amount must be a positive whole number.');
     if (amount > player.balance) return fail(res, 422, 'INSUFFICIENT_FUNDS', 'Not enough credits.');
-    const tx = addTransaction(player, 'withdrawal', amount);
+    const tx = addTransaction(player, 'withdrawal', amount, undefined, { recordBalanceBefore: bug('withdraw-balance-after') });
     res.status(201).json({ transaction: tx, balance: player.balance });
   });
 
@@ -199,10 +206,15 @@ export function createApp({ testApi = true } = {}) {
     if (bet > player.balance) return fail(res, 422, 'INSUFFICIENT_FUNDS', 'Not enough credits for this bet.');
 
     const reels = spinReels();
-    const win = bet * payoutMultiplier(reels);
+    const multiplier = payoutMultiplier(reels);
+    const win = bet * multiplier;
     const roundId = `r-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
     addTransaction(player, 'bet', bet, { game: 'nebula-reels', roundId });
-    if (win > 0) addTransaction(player, 'win', win, { game: 'nebula-reels', roundId, reels });
+    if (win > 0 && bug('ledger-gap') && multiplier === TWO_STARS_MULTIPLIER) {
+      player.balance += win; // credited without a ledger entry
+    } else if (win > 0) {
+      addTransaction(player, 'win', win, { game: 'nebula-reels', roundId, reels });
+    }
     res.json({ roundId, reels, bet, win, balance: player.balance });
   });
 
@@ -212,6 +224,7 @@ export function createApp({ testApi = true } = {}) {
 
     test.post('/reset', (_req, res) => {
       resetStore();
+      resetSlot();
       res.status(204).end();
     });
 
@@ -261,6 +274,16 @@ export function createApp({ testApi = true } = {}) {
   }
 
   app.use('/api', (_req, res) => fail(res, 404, 'NOT_FOUND', 'Unknown endpoint.'));
+
+  // Without this, Express answers malformed JSON with an HTML page that includes a stack trace.
+  if (!bug('error-leak')) {
+    app.use((err: Error & { status?: number; type?: string }, _req: Request, res: Response, next: NextFunction) => {
+      if (res.headersSent) return next(err);
+      if (err.type === 'entity.parse.failed') return fail(res, 400, 'BAD_REQUEST', 'Request body is not valid JSON.');
+      console.error(err);
+      fail(res, err.status ?? 500, 'SERVER_ERROR', 'Something went wrong.');
+    });
+  }
 
   return app;
 }

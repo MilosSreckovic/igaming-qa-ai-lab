@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "nebula-test-data": {
+      "command": "node",
+      "args": ["--import", "tsx", "mcp/test-data-server.ts"],
+      "env": { "NEBULA_URL": "http://localhost:3000" }
+    },
+    "playwright": {
+      "command": "node",
+      "args": ["node_modules/@playwright/mcp/cli.js", "--browser", "chromium", "--isolated", "--output-dir", "reports/playwright-mcp"]
+    }
+  }
+}

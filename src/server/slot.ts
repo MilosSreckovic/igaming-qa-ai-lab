@@ -27,6 +27,12 @@ export function forceNextSpin(reels: SlotSymbol[]): void {
   forcedReels = reels;
 }
 
+/** Drops any forced result and goes back to a time-based seed. Used by the test reset. */
+export function resetSlot(): void {
+  forcedReels = null;
+  rng = new SeededRng(Date.now());
+}
+
 export function isSlotSymbol(value: unknown): value is SlotSymbol {
   return typeof value === 'string' && (SYMBOLS as readonly string[]).includes(value);
 }

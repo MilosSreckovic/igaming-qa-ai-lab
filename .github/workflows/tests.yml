@@ -6,10 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    # Nightly run at 02:00 UTC. Catches problems that appear without any code change
+    # Scheduled run twice a week (Monday and Thursday, 02:00 UTC). Catches problems that appear without any code change
     # (for example a new Playwright or Node release). GitHub runs schedules on the
     # default branch only.
-    - cron: "0 2 * * *"
+    - cron: "0 2 * * 1,4"
 
 permissions:
   contents: read
@@ -68,10 +68,10 @@ jobs:
           path: test-results/
           retention-days: 7
 
-  # When the nightly run fails, open one GitHub issue (GitHub emails the repo owner about
+  # When a scheduled run fails, open one GitHub issue (GitHub emails the repo owner about
   # new issues). If an alert issue is already open, add a comment instead of a duplicate.
   notify-failure:
-    name: Alert on nightly failure
+    name: Alert on scheduled-run failure
     if: failure() && github.event_name == 'schedule'
     needs: test
     runs-on: ubuntu-latest
@@ -80,7 +80,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      TITLE: "Nightly test run failed"
+      TITLE: "Scheduled test run failed"
     steps:
       - name: Open or update the alert issue
         run: |

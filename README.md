@@ -118,6 +118,8 @@ How the suite is built:
 3. the same suite against the app with the 5 seeded bugs, which must **fail**. If it ever passes, the suite has stopped catching the bugs and the build goes red.
 4. the HTML report is uploaded as an artifact, and on `main` it is published to GitHub Pages
 
+It also runs **every night at 02:00 UTC**. If a nightly run fails, the workflow opens a GitHub issue (or comments on the open one), and GitHub emails the repository owner. Pull requests into `main` cannot be merged until the `test` check is green (branch protection).
+
 ### Bugs found by this suite
 
 Building the suite and the MCP tooling found real defects in the demo app, and all of them are fixed:

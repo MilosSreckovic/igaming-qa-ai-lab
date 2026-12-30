@@ -38,6 +38,6 @@ The last three were written by the same author, at the same time, as the tests t
 2. The AI exploratory session (`/explore`, Playwright MCP plus the test-data MCP server) found **all 5**, including the 2 the suite had missed: look-alike usernames and the stack-trace leak. The report is in [`reports/exploratory-session-2026-12-04.md`](../reports/exploratory-session-2026-12-04.md).
 3. Those two bugs became regression tests, so the suite caught all 5.
 
-Current numbers, with all eight bugs: `npm test` 174 passed (181 on Linux), `npm run test:buggy` 19 failed, 8 of 8 bugs caught.
+Current numbers, with all eight bugs: `npm test` 175 passed (182 on Linux), `npm run test:buggy` 19 failed, 8 of 8 bugs caught.
 
 That is the point of the demo: scripted tests check what we thought of in advance, exploratory testing finds what we did not think of, and every bug it finds feeds back into the scripted suite.

@@ -37,7 +37,11 @@ function showView(name) {
   document.querySelectorAll('.view').forEach((v) => (v.hidden = v.id !== `view-${name}`));
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
   if (name === 'wallet') loadTransactions();
-  if (name === 'limits') renderLimits();
+  if (name === 'limits') {
+    // Preselect right away, not after the request: a slow response must not undo what the player picks.
+    byTestId('reality-select').value = state.profile.limits.realityCheckMinutes ?? '';
+    renderLimits();
+  }
 }
 
 async function refreshProfile() {
@@ -244,7 +248,6 @@ async function renderLimits() {
   byTestId('cooloff-status').textContent = activeUntil(limits.coolOffUntil);
   byTestId('exclusion-status').textContent = activeUntil(limits.selfExcludedUntil);
   byTestId('reality-status').textContent = limits.realityCheckMinutes === null ? 'off' : `every ${limits.realityCheckMinutes} minutes`;
-  byTestId('reality-select').value = limits.realityCheckMinutes ?? '';
 }
 
 function activeUntil(iso) {

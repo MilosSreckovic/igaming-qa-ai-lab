@@ -51,6 +51,27 @@ test.describe('Self-exclusion and reality check', () => {
     await shell.expectBalance(460);
   });
 
+  test('a slow profile response does not undo the reminder the player just picked', async ({ page, shell, limits }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/api/me', async (route) => {
+      await held;
+      await route.continue();
+    });
+
+    await shell.goTo('limits');
+    await page.getByTestId('reality-select').selectOption('15');
+    const loaded = page.waitForResponse('**/api/me');
+    release();
+    await (await loaded).finished();
+    // The balance is written in the same step as the rest of the page, so wait for a full round trip.
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    await expect(page.getByTestId('reality-select')).toHaveValue('15');
+
+    await page.getByTestId('reality-submit').click();
+    await expect(limits.realityCheckStatus).toHaveText('every 15 minutes');
+  });
+
   test('"Take a break" on the reminder leads to the limits page', async ({ api, limits, lobby, slot }) => {
     await api.setLimits('player1', { realityCheckMinutes: 15 });
     await api.setPlayTime('player1', 15);

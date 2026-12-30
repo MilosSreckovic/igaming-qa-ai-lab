@@ -14,6 +14,8 @@
     "mcp:check": "tsx mcp/check-servers.ts",
     "test:api": "playwright test --project=api",
     "test:e2e": "playwright test --project=e2e",
+    "test:a11y": "playwright test --project=a11y",
+    "test:visual": "playwright test --project=visual",
     "test:headed": "playwright test --project=e2e --headed",
     "report": "playwright show-report"
   },
@@ -26,6 +28,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/mcp": "^0.0.86",
     "@playwright/test": "^1.65.2",
     "@types/express": "^5.0.6",

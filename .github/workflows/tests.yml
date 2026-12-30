@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      update_snapshots:
+        description: "Only regenerate the visual baselines (Linux) and upload them as an artifact"
+        type: boolean
+        default: false
   schedule:
     # Scheduled run once a week (Monday, 02:00 UTC). Catches problems that appear without any code change
     # (for example a new Playwright or Node release). GitHub runs schedules on the
@@ -39,10 +44,24 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: Regenerate visual baselines (manual run only)
+        if: ${{ inputs.update_snapshots }}
+        run: npx playwright test --project=visual --update-snapshots
+
+      - name: Upload visual baselines
+        if: ${{ inputs.update_snapshots }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: visual-baselines
+          path: tests/visual/**/*.png
+          retention-days: 3
+
       - name: Playwright tests (correct app, must be all green)
+        if: ${{ !inputs.update_snapshots }}
         run: npm test
 
       - name: Playwright tests (buggy app, must FAIL)
+        if: ${{ !inputs.update_snapshots }}
         # The same suite against the app with the 5 seeded bugs switched on.
         # If it passes, the suite has stopped catching them, which is the failure here.
         run: |

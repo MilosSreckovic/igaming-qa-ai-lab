@@ -22,6 +22,19 @@ export default defineConfig({
   projects: [
     { name: 'api', testDir: './tests/api' },
     { name: 'e2e', testDir: './tests/e2e', use: { ...devices['Desktop Chrome'] } },
+    { name: 'a11y', testDir: './tests/a11y', use: { ...devices['Desktop Chrome'] } },
+    // Screenshot baselines are made on Linux (fonts differ per OS), so the visual project
+    // only exists there: in CI and in the Playwright Docker image, not on Windows or macOS.
+    ...(process.platform === 'linux'
+      ? [
+          {
+            name: 'visual',
+            testDir: './tests/visual',
+            // A fixed viewport keeps the screenshots comparable between runs.
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
+          },
+        ]
+      : []),
   ],
   webServer: {
     command: 'npm run start',

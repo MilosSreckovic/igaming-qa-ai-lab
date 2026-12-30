@@ -38,6 +38,7 @@ export const COOL_OFF_HOURS = [1, 24, 168];
 export const SELF_EXCLUSION_MONTHS = [6, 12, 60];
 export const REALITY_CHECK_MINUTES = [15, 30, 60];
 const MIN_AGE = 18;
+const MAX_AGE = 120;
 
 const publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public');
 
@@ -104,6 +105,9 @@ export function createApp({ testApi = true } = {}) {
     }
     if (ageOn(birth, new Date()) < MIN_AGE) {
       return fail(res, 403, 'UNDERAGE', `You must be at least ${MIN_AGE} years old to play.`);
+    }
+    if (ageOn(birth, new Date()) > MAX_AGE) {
+      return fail(res, 422, 'INVALID_BIRTH_DATE', 'Please check your birth date.');
     }
     // Usernames are unique regardless of case, so "PLAYER1" cannot pose as "player1".
     if (usernameTaken(username, bug('username-case'))) {

@@ -38,6 +38,25 @@ The last three were written by the same author, at the same time, as the tests t
 2. The AI exploratory session (`/explore`, Playwright MCP plus the test-data MCP server) found **all 5**, including the 2 the suite had missed: look-alike usernames and the stack-trace leak. The report is in [`reports/exploratory-session-2026-12-04.md`](../reports/exploratory-session-2026-12-04.md).
 3. Those two bugs became regression tests, so the suite caught all 5.
 
-Current numbers, with all eight bugs: `npm test` 175 passed (182 on Linux), `npm run test:buggy` 19 failed, 8 of 8 bugs caught.
+## Results of the second round (eight bugs, December 30, 2026)
+
+A new black-box session, about 5 minutes of testing, report in [`reports/exploratory-session-2026-12-30.md`](../reports/exploratory-session-2026-12-30.md).
+
+| Seeded bug | Report ID |
+|---|---|
+| `exclusion-deposit` | BUG-01 |
+| `exclusion-shorten` | BUG-02 |
+| `limit-bypass` | BUG-03 |
+| `ledger-gap` | BUG-04 |
+| `withdraw-balance-after` | BUG-05 |
+| `reality-check-reset` | BUG-06 |
+| `username-case` | BUG-07 |
+| `error-leak` | BUG-08 |
+
+It found **8 of 8**, and also BUG-09: a birth date in 1800 was accepted. That one was not seeded. It is fixed and covered by tests.
+
+How much this proves: the session did not read the source, tests, this file or earlier reports, but it did read `README.md`. The README states the business rules, says that there are eight seeded bugs, and its "Bugs found" list names two of them (look-alike usernames and the stack-trace leak). Those two were therefore hinted. A stricter round would give the tester the business rules only.
+
+Current numbers: `npm test` 178 passed (185 on Linux), `npm run test:buggy` 19 failed, 8 of 8 bugs caught.
 
 That is the point of the demo: scripted tests check what we thought of in advance, exploratory testing finds what we did not think of, and every bug it finds feeds back into the scripted suite.

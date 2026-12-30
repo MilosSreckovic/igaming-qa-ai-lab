@@ -25,6 +25,19 @@ test.describe('Registration', () => {
     { name: 'is 17', birthDate: birthDateForAge(17), status: 403 },
     { name: 'is 18 for a year already', birthDate: birthDateForAge(19), status: 201 },
   ];
+  // Upper boundary: a birth date that cannot be real is rejected.
+  for (const { name, birthDate, status } of [
+    { name: 'is 120', birthDate: birthDateForAge(120), status: 201 },
+    { name: 'would be 121', birthDate: birthDateForAge(121), status: 422 },
+    { name: 'was born in 1800', birthDate: '1800-01-01', status: 422 },
+  ]) {
+    test(`upper age check: player who ${name} -> ${status}`, async ({ api }) => {
+      const res = await api.post('/api/register', { username: 'age_check', password: 'Password1', birthDate });
+      expect(res.status()).toBe(status);
+      if (status === 422) expect((await res.json()).error).toBe('INVALID_BIRTH_DATE');
+    });
+  }
+
   for (const { name, birthDate, status } of ageCases) {
     test(`age check: player who ${name} -> ${status}`, async ({ api }) => {
       const res = await api.post('/api/register', { username: 'age_check', password: 'Password1', birthDate });

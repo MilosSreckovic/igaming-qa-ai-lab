@@ -10,7 +10,7 @@ AI-assisted QA for an iGaming product, built with **Claude Code**, **Playwright*
 The repository contains:
 
 1. **Nebula Casino**: a small demo casino app used as the system under test. It uses virtual credits only and has no real money.
-2. **Playwright test suite**: 131 API tests and 32 E2E tests for accounts, wallet, game and responsible-gaming rules, plus 9 accessibility, 7 visual-regression and 3 performance tests.
+2. **Playwright test suite**: 134 API tests and 32 E2E tests for accounts, wallet, game and responsible-gaming rules, plus 9 accessibility, 7 visual-regression and 3 performance tests.
 3. **AI-assisted testing**: Claude explores the app through Playwright MCP, a custom MCP server lets it control test data, and eight seeded bugs (switched off by default) give it something to find.
 
 4. **CI and reporting**: GitHub Actions runs the type check and the suite on every push, checks that the suite still **fails** against the buggy app, and publishes the HTML report on GitHub Pages.
@@ -27,10 +27,11 @@ The repository contains:
 | Seeded bugs | [`src/server/bugs.ts`](src/server/bugs.ts) | 8 realistic iGaming defects, enabled with `npm run dev:buggy` |
 
 ```
-npm test           -> 175 passed      (correct app; 182 on Linux/CI, which adds the visual tests)
+npm test           -> 178 passed      (correct app; 185 on Linux/CI, which adds the visual tests)
 npm run test:buggy -> 19 failed       (the suite catches all 8 seeded bugs)
 /explore           -> the first AI session found all 5 bugs that existed then, including 2 the
                       scripted suite had missed; those became regression tests
+                      second session: all 8 seeded bugs, plus 1 real defect nobody had planted
 ```
 
 Full walkthrough: [docs/ai-assisted-testing.md](docs/ai-assisted-testing.md). Bug list (spoilers): [docs/seeded-bugs.md](docs/seeded-bugs.md).
@@ -149,6 +150,7 @@ Building the suite and the MCP tooling found real defects in the demo app, and a
 4. **Stack trace on malformed JSON**: Express's default error page leaked internal paths. The API now returns a JSON `400`.
 5. **Test data leaking between tests**: a forced spin survived `POST /api/test/reset`. The reset now clears the slot state too.
 6. **Slow response undid a player's choice**: on the limits page, a late server response reset the reality-check selection to "Off", so the wrong value was saved. It only showed on the slower CI runner. Now covered by a test that delays the response on purpose.
+7. **Impossible age accepted**: a birth date in 1800 passed registration, because only the minimum age was checked. Found by the second AI session, fixed with an upper limit of 120 years.
 
 Items 3 and 4 were kept as switchable seeded bugs, because they are exactly the kind the scripted suite does not catch.
 

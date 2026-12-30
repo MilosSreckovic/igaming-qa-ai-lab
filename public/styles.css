@@ -3,7 +3,8 @@
   --panel: #1a1f3d;
   --text: #e8eaf6;
   --muted: #9aa0c3;
-  --accent: #7c5cff;
+  --accent: #9d86ff;        /* text on dark panels: 5.6:1 */
+  --accent-strong: #6d4aff; /* button background under white text: 5.2:1 */
   --win: #3ddc97;
   --error: #ff6b81;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -22,7 +23,7 @@ main { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
 .topbar nav { display: flex; gap: 8px; flex: 1; }
 .topbar .user { color: var(--muted); }
 
-button { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 8px 14px; font: inherit; cursor: pointer; }
+button { background: var(--accent-strong); color: #fff; border: 0; border-radius: 6px; padding: 8px 14px; font: inherit; cursor: pointer; }
 button:disabled { opacity: .5; cursor: not-allowed; }
 nav button { background: transparent; border: 1px solid #343a6b; }
 nav button.active { background: #343a6b; }

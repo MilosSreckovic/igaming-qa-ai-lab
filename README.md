@@ -10,7 +10,7 @@ AI-assisted QA for an iGaming product, built with **Claude Code**, **Playwright*
 The repository contains:
 
 1. **Nebula Casino**: a small demo casino app used as the system under test. It uses virtual credits only and has no real money.
-2. **Playwright test suite**: 93 API tests and 28 E2E tests for accounts, wallet, game and responsible-gaming rules.
+2. **Playwright test suite**: 93 API tests and 28 E2E tests for accounts, wallet, game and responsible-gaming rules, plus 8 accessibility and 6 visual-regression tests.
 3. **AI-assisted testing**: Claude explores the app through Playwright MCP, a custom MCP server lets it control test data, and five seeded bugs (switched off by default) give it something to find.
 
 4. **CI and reporting**: GitHub Actions runs the type check and the suite on every push, checks that the suite still **fails** against the buggy app, and publishes the HTML report on GitHub Pages.
@@ -27,7 +27,7 @@ The repository contains:
 | Seeded bugs | [`src/server/bugs.ts`](src/server/bugs.ts) | 5 realistic iGaming defects, enabled with `npm run dev:buggy` |
 
 ```
-npm test           -> 121 passed      (correct app)
+npm test           -> 129 passed      (correct app; 135 on Linux/CI, which adds the visual tests)
 npm run test:buggy -> 14 failed       (the suite catches all 5 seeded bugs)
 /explore           -> the AI session found all 5 on its own, including the 2 the
                       scripted suite had missed; those became regression tests
@@ -90,6 +90,8 @@ npx playwright install chromium   # once
 npm test                          # everything (starts its own server on port 3100)
 npm run test:api                  # API tests only
 npm run test:e2e                  # browser tests only
+npm run test:a11y                 # accessibility checks (axe-core)
+npm run test:visual               # visual regression, Linux only (CI or Docker)
 npm run report                    # open the last HTML report
 ```
 
@@ -101,6 +103,12 @@ npm run report                    # open the last HTML report
 | `tests/api/slot` | **data-driven paytable** with forced reels, bet limits, bet/win ledger entries, seeded RNG |
 | `tests/api/limits` | daily deposit limit boundaries, cool-off break rules, **a break can never be shortened** |
 | `tests/e2e/*` | login, registration, wallet, slot and responsible-gaming flows through the real UI |
+| `tests/a11y` | **axe-core on every screen** (WCAG 2.0/2.1 A and AA, including error states), plus a keyboard-only login |
+| `tests/visual` | **screenshot comparison** of the main screens, with timestamps masked and data seeded |
+
+Accessibility testing found two real problems in the demo app: the purple buttons (white text) and the logo did not meet the 4.5:1 contrast ratio. Both were fixed in the stylesheet. Automated rules catch only part of the accessibility problems, so they complement a manual check.
+
+Visual baselines are **Linux screenshots**, because fonts render differently on every operating system. That is why the visual project only runs in CI (and in the Playwright Docker image), not on Windows or macOS. To regenerate them after an intended UI change, run the **Tests** workflow manually with `update_snapshots` ticked, download the `visual-baselines` artifact and commit the images.
 
 How the suite is built:
 - **Page Object Model** in `tests/support/pages.ts`: selectors are in one place, specs read like user stories.

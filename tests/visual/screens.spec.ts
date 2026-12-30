@@ -49,6 +49,9 @@ test.describe('Visual: logged in', () => {
     await shell.goTo('wallet');
     await wallet.deposit(50);
     await shell.expectBalance(550);
+    // The success message disappears after 3 seconds and moves the layout when it does,
+    // so wait for it to be gone: otherwise the screenshot depends on timing.
+    await expect(shell.toast).toBeHidden({ timeout: 6000 });
     await expect(page).toHaveScreenshot('wallet.png', {
       ...SHOT,
       // The last column is the time of the transaction, which differs on every run.

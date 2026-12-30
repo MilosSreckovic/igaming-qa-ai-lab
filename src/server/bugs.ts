@@ -13,6 +13,9 @@ export const BUG_IDS = [
   'withdraw-balance-after',
   'username-case',
   'error-leak',
+  'exclusion-deposit',
+  'exclusion-shorten',
+  'reality-check-reset',
 ] as const;
 export type BugId = (typeof BUG_IDS)[number];
 

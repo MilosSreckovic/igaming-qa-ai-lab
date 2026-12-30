@@ -142,8 +142,36 @@ async function openGame() {
   const two = document.createElement('li');
   two.textContent = `2 × star: ${table.twoStars}× bet`;
   list.append(two);
+  showError('game-error', null);
+  await refreshProfile();
   showView('game');
+  renderRealityCheck();
 }
+
+/** Shows the reminder and keeps Spin disabled until the player confirms it. */
+function renderRealityCheck() {
+  const { due, minutesPlayed, wagered, won, net } = state.profile.realityCheck;
+  byTestId('reality-check').hidden = !due;
+  byTestId('spin-button').disabled = due;
+  if (!due) return;
+  byTestId('rc-minutes').textContent = minutesPlayed;
+  byTestId('rc-wagered').textContent = wagered;
+  byTestId('rc-won').textContent = won;
+  byTestId('rc-net').textContent = net;
+  byTestId('rc-continue').focus();
+}
+
+byTestId('rc-continue').addEventListener('click', async () => {
+  try {
+    await api('POST', '/api/reality-check/acknowledge');
+    showError('game-error', null);
+  } catch (err) {
+    showError('game-error', err);
+  }
+  await refreshProfile();
+  renderRealityCheck();
+});
+byTestId('rc-break').addEventListener('click', () => showView('limits'));
 
 $('#spin-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -159,9 +187,15 @@ $('#spin-form').addEventListener('submit', async (e) => {
     showError('game-error', null);
     await refreshProfile();
   } catch (err) {
-    showError('game-error', err);
+    if (err.code === 'REALITY_CHECK_DUE') {
+      showError('game-error', null);
+      await refreshProfile();
+    } else {
+      showError('game-error', err);
+    }
   } finally {
     button.disabled = false;
+    renderRealityCheck();
   }
 });
 
@@ -207,8 +241,15 @@ async function renderLimits() {
   const { limits, depositedToday } = state.profile;
   byTestId('current-limit').textContent = limits.dailyDepositLimit === null ? 'none' : `${limits.dailyDepositLimit} CR`;
   byTestId('deposited-today').textContent = depositedToday;
-  const until = limits.coolOffUntil && new Date(limits.coolOffUntil);
-  byTestId('cooloff-status').textContent = until && until > new Date() ? `active until ${until.toLocaleString()}` : 'not active';
+  byTestId('cooloff-status').textContent = activeUntil(limits.coolOffUntil);
+  byTestId('exclusion-status').textContent = activeUntil(limits.selfExcludedUntil);
+  byTestId('reality-status').textContent = limits.realityCheckMinutes === null ? 'off' : `every ${limits.realityCheckMinutes} minutes`;
+  byTestId('reality-select').value = limits.realityCheckMinutes ?? '';
+}
+
+function activeUntil(iso) {
+  const until = iso && new Date(iso);
+  return until && until > new Date() ? `active until ${until.toLocaleString()}` : 'not active';
 }
 
 $('#limit-form').addEventListener('submit', async (e) => {
@@ -231,6 +272,33 @@ $('#cooloff-form').addEventListener('submit', async (e) => {
     await api('POST', '/api/limits/cool-off', { hours: Number(new FormData(e.target).get('hours')) });
     showError('limits-error', null);
     toast('Your break has started.');
+    await renderLimits();
+  } catch (err) {
+    showError('limits-error', err);
+  }
+});
+
+$('#reality-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const raw = new FormData(e.target).get('minutes');
+  try {
+    await api('PUT', '/api/limits/reality-check', { minutes: raw === '' ? null : Number(raw) });
+    showError('limits-error', null);
+    toast('Reality check saved.');
+    await renderLimits();
+  } catch (err) {
+    showError('limits-error', err);
+  }
+});
+
+$('#exclusion-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = new FormData(e.target);
+  try {
+    await api('POST', '/api/limits/self-exclusion', { months: Number(form.get('months')), confirm: form.has('confirm') });
+    showError('limits-error', null);
+    e.target.reset();
+    toast('Self-exclusion has started.');
     await renderLimits();
   } catch (err) {
     showError('limits-error', err);

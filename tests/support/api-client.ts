@@ -43,8 +43,17 @@ export class ApiClient {
   setBalance(username: string, balance: number) {
     return this.post(`/api/test/players/${username}/balance`, { balance });
   }
-  setLimits(username: string, limits: { dailyDepositLimit?: number | null; coolOffUntil?: string | null }) {
+  setLimits(username: string, limits: {
+    dailyDepositLimit?: number | null;
+    coolOffUntil?: string | null;
+    selfExcludedUntil?: string | null;
+    realityCheckMinutes?: number | null;
+  }) {
     return this.post(`/api/test/players/${username}/limits`, limits);
+  }
+  /** Pretend the player has been playing for this long (last spin `idleMinutes` ago). */
+  setPlayTime(username: string, minutes: number, idleMinutes = 0) {
+    return this.post(`/api/test/players/${username}/play-time`, { minutes, idleMinutes });
   }
   seedRng(seed: number) {
     return this.post('/api/test/rng/seed', { seed });

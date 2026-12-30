@@ -10,8 +10,8 @@ AI-assisted QA for an iGaming product, built with **Claude Code**, **Playwright*
 The repository contains:
 
 1. **Nebula Casino**: a small demo casino app used as the system under test. It uses virtual credits only and has no real money.
-2. **Playwright test suite**: 93 API tests and 28 E2E tests for accounts, wallet, game and responsible-gaming rules, plus 8 accessibility, 6 visual-regression and 3 performance tests.
-3. **AI-assisted testing**: Claude explores the app through Playwright MCP, a custom MCP server lets it control test data, and five seeded bugs (switched off by default) give it something to find.
+2. **Playwright test suite**: 131 API tests and 31 E2E tests for accounts, wallet, game and responsible-gaming rules, plus 9 accessibility, 7 visual-regression and 3 performance tests.
+3. **AI-assisted testing**: Claude explores the app through Playwright MCP, a custom MCP server lets it control test data, and eight seeded bugs (switched off by default) give it something to find.
 
 4. **CI and reporting**: GitHub Actions runs the type check and the suite on every push, checks that the suite still **fails** against the buggy app, and publishes the HTML report on GitHub Pages.
 
@@ -21,15 +21,15 @@ The repository contains:
 
 | Piece | File | Role |
 |---|---|---|
-| Custom MCP server | [`mcp/test-data-server.ts`](mcp/test-data-server.ts) | 7 tools: `reset_test_data`, `get_player`, `set_balance`, `set_limits`, `seed_rng`, `force_next_spin`, `check_ledger` |
+| Custom MCP server | [`mcp/test-data-server.ts`](mcp/test-data-server.ts) | 8 tools: `reset_test_data`, `get_player`, `set_balance`, `set_limits`, `set_play_time`, `seed_rng`, `force_next_spin`, `check_ledger` |
 | Playwright MCP | [`.mcp.json`](.mcp.json) | Lets Claude drive the browser like a player |
 | Test charter | [`.claude/commands/explore.md`](.claude/commands/explore.md) | `/explore`: black-box rules, heuristics, bug report format |
-| Seeded bugs | [`src/server/bugs.ts`](src/server/bugs.ts) | 5 realistic iGaming defects, enabled with `npm run dev:buggy` |
+| Seeded bugs | [`src/server/bugs.ts`](src/server/bugs.ts) | 8 realistic iGaming defects, enabled with `npm run dev:buggy` |
 
 ```
-npm test           -> 132 passed      (correct app; 138 on Linux/CI, which adds the visual tests)
-npm run test:buggy -> 15 failed       (the suite catches all 5 seeded bugs)
-/explore           -> the AI session found all 5 on its own, including the 2 the
+npm test           -> 174 passed      (correct app; 181 on Linux/CI, which adds the visual tests)
+npm run test:buggy -> 19 failed       (the suite catches all 8 seeded bugs)
+/explore           -> the first AI session found all 5 bugs that existed then, including 2 the
                       scripted suite had missed; those became regression tests
 ```
 
@@ -44,6 +44,10 @@ Full walkthrough: [docs/ai-assisted-testing.md](docs/ai-assisted-testing.md). Bu
 | Wallet | Deposit, withdraw, transaction history | Whole credits only, max 10,000 per deposit, no withdrawal above the balance, every transaction records `balanceAfter` |
 | Nebula Reels | Original 3-reel slot, bets of 1–100 CR | Three of a kind pays 5×–100×, exactly two stars pay 2×, no bet above the balance |
 | Responsible gaming | Daily deposit limit, cool-off break (1 h / 24 h / 7 days) | Deposits over the daily limit are blocked, and play and deposits are blocked during a break |
+| Self-exclusion | 6 months, 1 year or 5 years, with an explicit confirmation | Blocks play and deposits, can be extended but never shortened or cancelled, withdrawals always stay possible |
+| Reality check | Optional reminder every 15, 30 or 60 minutes of play | Blocks the next spin until the player confirms a summary (time, wagered, won, net). Logging out does not restart the clock, a 30 minute pause does. A due reminder must be confirmed before the setting can change |
+
+These follow the spirit of common regulatory requirements, simplified for a demo. They are not a compliance reference.
 
 ### Run it
 
@@ -75,7 +79,8 @@ Enabled by default for local testing. Start with `TEST_API=off` to disable it.
 | `POST /api/test/reset` | Restore the seed players and clear all data |
 | `POST /api/test/players/:username/balance` `{ balance }` | Set a balance directly |
 | `GET /api/test/players/:username` | Read a profile with all transactions |
-| `POST /api/test/players/:username/limits` `{ dailyDepositLimit?, coolOffUntil? }` | Set limits directly |
+| `POST /api/test/players/:username/limits` `{ dailyDepositLimit?, coolOffUntil?, selfExcludedUntil?, realityCheckMinutes? }` | Set limits directly |
+| `POST /api/test/players/:username/play-time` `{ minutes, idleMinutes? }` | Pretend the player has been playing this long, so reality checks can be tested without waiting |
 | `POST /api/test/rng/seed` `{ seed }` | Make slot outcomes reproducible |
 | `POST /api/test/rng/force` `{ reels: [s1, s2, s3] }` | Force the next spin's result |
 
@@ -103,6 +108,8 @@ npm run report                    # open the last HTML report
 | `tests/api/wallet` | deposit and withdrawal rules, boundaries, **ledger replay** (every `balanceAfter` must match) |
 | `tests/api/slot` | **data-driven paytable** with forced reels, bet limits, bet/win ledger entries, seeded RNG |
 | `tests/api/limits` | daily deposit limit boundaries, cool-off break rules, **a break can never be shortened** |
+| `tests/api/self-exclusion` | periods, required confirmation, what is blocked and what stays open, extending against shortening |
+| `tests/api/reality-check` | **time boundaries (one minute before / exactly on the interval)**, the summary numbers, confirming, attempts to skip a reminder |
 | `tests/e2e/*` | login, registration, wallet, slot and responsible-gaming flows through the real UI |
 | `tests/a11y` | **axe-core on every screen** (WCAG 2.0/2.1 A and AA, including error states), plus a keyboard-only login |
 | `tests/visual` | **screenshot comparison** of the main screens, with timestamps masked and data seeded |
@@ -127,7 +134,7 @@ How the suite is built:
 
 1. `npm ci` and the TypeScript type check
 2. the full suite against the correct app, which must be **all green**
-3. the same suite against the app with the 5 seeded bugs, which must **fail**. If it ever passes, the suite has stopped catching the bugs and the build goes red.
+3. the same suite against the app with the 8 seeded bugs, which must **fail**. If it ever passes, the suite has stopped catching the bugs and the build goes red.
 4. the HTML report is uploaded as an artifact, and on `main` it is published to GitHub Pages
 
 It also runs on a schedule, **every Monday at 02:00 UTC**. If a scheduled run fails, the workflow opens a GitHub issue (or comments on the open one), and GitHub emails the repository owner. Pull requests into `main` cannot be merged until the `test` check is green (branch protection).

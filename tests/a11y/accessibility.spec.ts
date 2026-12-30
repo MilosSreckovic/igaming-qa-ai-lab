@@ -58,6 +58,18 @@ test.describe('Accessibility: logged in', () => {
   });
 });
 
+test.describe('Accessibility: reality check', () => {
+  test('the reminder passes and moves focus to its main button', async ({ page, api, loggedInPage, lobby, slot }) => {
+    void loggedInPage;
+    await api.setLimits('player1', { realityCheckMinutes: 30 });
+    await api.setPlayTime('player1', 30);
+    await lobby.playNebulaReels();
+    await expect(slot.realityCheck).toBeVisible();
+    await expect(page.getByTestId('rc-continue')).toBeFocused();
+    await expectNoA11yViolations(page);
+  });
+});
+
 test.describe('Keyboard use', () => {
   test('a player can log in with the keyboard only', async ({ page, authPage, shell }) => {
     await authPage.open();

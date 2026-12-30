@@ -10,7 +10,8 @@
  Playwright MCP                       nebula-test-data MCP   (mcp/test-data-server.ts)
  "eyes and hands"                     "test data control"
  navigate, click, type,               reset_test_data, set_balance, set_limits,
- snapshot, evaluate fetch             seed_rng, force_next_spin, get_player, check_ledger
+ snapshot, evaluate fetch             set_play_time, seed_rng, force_next_spin,
+                                      get_player, check_ledger
           |                                  |
           v                                  v
           Nebula Casino web UI  <------>  test API (/api/test/*)

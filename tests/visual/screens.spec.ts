@@ -59,6 +59,14 @@ test.describe('Visual: logged in', () => {
     });
   });
 
+  test('reality check during play', async ({ page, api, lobby, slot }) => {
+    await api.setLimits('player1', { realityCheckMinutes: 30 });
+    await api.setPlayTime('player1', 30);
+    await lobby.playNebulaReels();
+    await expect(slot.realityCheck).toBeVisible();
+    await expect(page).toHaveScreenshot('reality-check.png', SHOT);
+  });
+
   test('responsible gaming', async ({ page, shell, limits }) => {
     await shell.goTo('limits');
     await expect(limits.currentLimit).toBeVisible();

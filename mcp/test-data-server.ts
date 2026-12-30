@@ -18,7 +18,13 @@ type Tx = { id: number; type: 'deposit' | 'withdrawal' | 'bet' | 'win'; amount: 
 type PlayerState = {
   username: string;
   balance: number;
-  limits: { dailyDepositLimit: number | null; coolOffUntil: string | null };
+  limits: {
+    dailyDepositLimit: number | null;
+    coolOffUntil: string | null;
+    selfExcludedUntil: string | null;
+    realityCheckMinutes: number | null;
+  };
+  realityCheck: { due: boolean; minutesPlayed: number; wagered: number; won: number; net: number };
   depositedToday: number;
   transactions: Tx[];
 };
@@ -139,22 +145,47 @@ server.registerTool(
   {
     title: 'Set responsible-gaming limits',
     description:
-      'Set a daily deposit limit and/or a cool-off end time directly, bypassing the UI. ' +
-      'Use coolOffMinutes for a break that ends that many minutes from now (negative = a break that already ended).',
+      'Set a daily deposit limit, a cool-off, a self-exclusion and/or the reality-check interval directly, bypassing the UI. ' +
+      'Use coolOffMinutes for a break that ends that many minutes from now, and selfExclusionDays for an exclusion ' +
+      'that ends that many days from now (negative = already ended).',
     inputSchema: {
       username: z.string(),
       dailyDepositLimit: z.number().int().positive().nullable().optional().describe('null removes the limit'),
       coolOffMinutes: z.number().int().optional(),
       clearCoolOff: z.boolean().optional().describe('true removes any break'),
+      selfExclusionDays: z.number().int().optional(),
+      clearSelfExclusion: z.boolean().optional().describe('true removes any self-exclusion'),
+      realityCheckMinutes: z.number().int().positive().nullable().optional().describe('null turns reminders off'),
     },
   },
-  safe(async ({ username, dailyDepositLimit, coolOffMinutes, clearCoolOff }) => {
+  safe(async ({ username, dailyDepositLimit, coolOffMinutes, clearCoolOff, selfExclusionDays, clearSelfExclusion, realityCheckMinutes }) => {
     const body: Record<string, unknown> = {};
     if (dailyDepositLimit !== undefined) body.dailyDepositLimit = dailyDepositLimit;
     if (clearCoolOff) body.coolOffUntil = null;
     else if (coolOffMinutes !== undefined) body.coolOffUntil = new Date(Date.now() + coolOffMinutes * 60_000).toISOString();
+    if (clearSelfExclusion) body.selfExcludedUntil = null;
+    else if (selfExclusionDays !== undefined) body.selfExcludedUntil = new Date(Date.now() + selfExclusionDays * 86_400_000).toISOString();
+    if (realityCheckMinutes !== undefined) body.realityCheckMinutes = realityCheckMinutes;
     return ok(await callApi('POST', `/api/test/players/${encodeURIComponent(username)}/limits`, body));
   }),
+);
+
+server.registerTool(
+  'set_play_time',
+  {
+    title: 'Set play time',
+    description:
+      'Pretend the player has already been playing for this many minutes, to test reality checks without waiting. ' +
+      'Amounts wagered and won so far are kept. idleMinutes is how long ago the last spin was (default 0).',
+    inputSchema: {
+      username: z.string(),
+      minutes: z.number().int().min(0),
+      idleMinutes: z.number().int().min(0).optional(),
+    },
+  },
+  safe(async ({ username, minutes, idleMinutes }) =>
+    ok(await callApi('POST', `/api/test/players/${encodeURIComponent(username)}/play-time`, { minutes, idleMinutes })),
+  ),
 );
 
 server.registerTool(

@@ -54,6 +54,10 @@ check('force_next_spin accepts valid reels', !forced.isError, text(forced));
 const badReels = await data.callTool({ name: 'force_next_spin', arguments: { reels: ['star', 'banana', 'star'] } });
 check('force_next_spin rejects an unknown symbol', !!badReels.isError, text(badReels));
 
+await data.callTool({ name: 'set_limits', arguments: { username: 'player1', realityCheckMinutes: 30 } });
+const play = JSON.parse(text(await data.callTool({ name: 'set_play_time', arguments: { username: 'player1', minutes: 30 } })));
+check('set_play_time makes a reality check due', play.due === true, JSON.stringify(play));
+
 const ledger = JSON.parse(text(await data.callTool({ name: 'check_ledger', arguments: { username: 'player1' } })));
 check('check_ledger reports a clean ledger', ledger.consistent === true, JSON.stringify(ledger));
 

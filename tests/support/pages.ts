@@ -76,8 +76,12 @@ export class SlotPage {
   readonly result: Locator;
   readonly error: Locator;
   readonly spinButton: Locator;
+  readonly realityCheck: Locator;
+  readonly realityCheckNet: Locator;
 
   constructor(private readonly page: Page) {
+    this.realityCheck = page.getByTestId('reality-check');
+    this.realityCheckNet = page.getByTestId('rc-net');
     this.result = page.getByTestId('spin-result');
     this.error = page.getByTestId('game-error');
     this.spinButton = page.getByTestId('spin-button');
@@ -90,6 +94,14 @@ export class SlotPage {
   async spin(bet: number) {
     await this.page.getByTestId('bet-input').fill(String(bet));
     await this.spinButton.click();
+  }
+
+  async continuePlaying() {
+    await this.page.getByTestId('rc-continue').click();
+  }
+
+  async takeBreakFromRealityCheck() {
+    await this.page.getByTestId('rc-break').click();
   }
 }
 
@@ -119,12 +131,16 @@ export class LimitsPage {
   readonly currentLimit: Locator;
   readonly depositedToday: Locator;
   readonly coolOffStatus: Locator;
+  readonly realityCheckStatus: Locator;
+  readonly exclusionStatus: Locator;
   readonly error: Locator;
 
   constructor(private readonly page: Page) {
     this.currentLimit = page.getByTestId('current-limit');
     this.depositedToday = page.getByTestId('deposited-today');
     this.coolOffStatus = page.getByTestId('cooloff-status');
+    this.realityCheckStatus = page.getByTestId('reality-status');
+    this.exclusionStatus = page.getByTestId('exclusion-status');
     this.error = page.getByTestId('limits-error');
   }
 
@@ -136,5 +152,16 @@ export class LimitsPage {
   async startBreak(hours: '1' | '24' | '168') {
     await this.page.getByTestId('cooloff-select').selectOption(hours);
     await this.page.getByTestId('cooloff-submit').click();
+  }
+
+  async setRealityCheck(minutes: '' | '15' | '30' | '60') {
+    await this.page.getByTestId('reality-select').selectOption(minutes);
+    await this.page.getByTestId('reality-submit').click();
+  }
+
+  async selfExclude(months: '6' | '12' | '60', { confirm = true } = {}) {
+    await this.page.getByTestId('exclusion-select').selectOption(months);
+    await this.page.getByTestId('exclusion-confirm').setChecked(confirm);
+    await this.page.getByTestId('exclusion-submit').click();
   }
 }

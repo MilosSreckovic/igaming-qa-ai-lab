@@ -7,6 +7,56 @@ AI-assisted QA for an iGaming product, built with **Claude Code**, **Playwright*
 
 **Live test report:** https://milossreckovic.github.io/igaming-qa-ai-lab/ (published by CI on every push to `main`)
 
+![A self-excluded player can still deposit: a seeded bug replayed in the demo app](docs/images/bug-self-exclusion.gif)
+
+*One finding from the AI session, replayed by a script against the app with seeded bugs: a self-excluded player can still deposit.*
+
+## At a glance
+
+| | |
+|---|---|
+| **185 tests** | API, E2E, accessibility, visual and performance, all green on the correct app |
+| **8 of 8 seeded bugs** | caught by the suite, and found by a black-box AI session ([what it was told](docs/seeded-bugs.md#results-of-the-second-round-eight-bugs-december-30-2026)) |
+| **1 unplanned defect** | found by the AI and then fixed |
+| **Custom MCP server** | 8 tools that let an AI agent set up test situations |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph AI["AI-assisted testing"]
+        CC["Claude Code<br/>/explore charter"]
+        PMCP["Playwright MCP"]
+        TMCP["nebula-test-data MCP<br/>(custom)"]
+    end
+    subgraph SUT["Nebula Casino"]
+        UI["Web UI"]
+        API["REST API"]
+        TEST["Test API<br/>data and RNG control"]
+    end
+    PW["Playwright suite"]
+    CI["GitHub Actions"]
+    PAGES["HTML report<br/>on GitHub Pages"]
+
+    CC --> PMCP --> UI
+    CC --> TMCP --> TEST
+    UI --> API
+    PW --> UI
+    PW --> API
+    PW --> TEST
+    CI -->|"push, PR, weekly"| PW
+    CI --> PAGES
+    CC -.->|"findings become tests"| PW
+```
+
+## Screenshots
+
+| Lobby | Slot game |
+|---|---|
+| ![Lobby](docs/images/lobby.png) | ![Nebula Reels after a win](docs/images/slot.png) |
+| **Responsible gaming** | **Published test report** |
+| ![Responsible gaming page](docs/images/limits.png) | ![Playwright HTML report](docs/images/report.png) |
+
 The repository contains:
 
 1. **Nebula Casino**: a small demo casino app used as the system under test. It uses virtual credits only and has no real money.
@@ -15,7 +65,7 @@ The repository contains:
 
 4. **CI and reporting**: GitHub Actions runs the type check and the suite on every push, checks that the suite still **fails** against the buggy app, and publishes the HTML report on GitHub Pages.
 
-> Status: all four steps are done. See the [roadmap](#roadmap).
+> Status: all planned steps are done. See the [roadmap](#roadmap).
 
 ## AI-assisted testing in one minute
 
@@ -185,6 +235,10 @@ playwright.config.ts
 - [x] **2. Playwright tests**: E2E and API suites, Page Object Model, fixtures, data-driven tests
 - [x] **3. AI-assisted QA**: Playwright MCP exploratory sessions, a custom MCP server for test data, and seeded bugs for the AI to find
 - [x] **4. CI and reporting**: GitHub Actions, HTML report on GitHub Pages
+- [x] **5. Quality gates**: weekly scheduled run with a failure alert, protected `main` branch
+- [x] **6. Wider coverage**: accessibility, visual regression and performance checks
+- [x] **7. Self-exclusion and reality checks**, with three more seeded bugs
+- [x] **8. Second AI exploratory session** against all eight bugs
 
 ## Disclaimer
 

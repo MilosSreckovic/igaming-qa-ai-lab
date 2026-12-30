@@ -23,6 +23,8 @@ export default defineConfig({
     { name: 'api', testDir: './tests/api' },
     { name: 'e2e', testDir: './tests/e2e', use: { ...devices['Desktop Chrome'] } },
     { name: 'a11y', testDir: './tests/a11y', use: { ...devices['Desktop Chrome'] } },
+    // API-level, so no browser needed. Generous budgets: see tests/performance/spin.spec.ts.
+    { name: 'performance', testDir: './tests/performance' },
     // Screenshot baselines are made on Linux (fonts differ per OS), so the visual project
     // only exists there: in CI and in the Playwright Docker image, not on Windows or macOS.
     ...(process.platform === 'linux'

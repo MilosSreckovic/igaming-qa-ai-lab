@@ -14,7 +14,7 @@ If no focus is given, cover accounts, wallet, Nebula Reels and responsible gamin
 - Do not change any project files except the report you write at the end.
 - Drive the UI like a real player with the **playwright** MCP tools (`browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`, ...).
 - Set up test state with the **nebula-test-data** MCP tools instead of clicking through setup:
-  `reset_test_data`, `set_balance`, `set_limits`, `seed_rng`, `force_next_spin`, `get_player`.
+  `reset_test_data`, `set_balance`, `set_limits`, `set_play_time`, `seed_rng`, `force_next_spin`, `get_player`.
 - After every money-related scenario, run `check_ledger` for the player. Every credit must be traceable to a transaction.
 - To try inputs the UI blocks (decimals, negative numbers, malformed JSON, very long strings, a different letter case), call the HTTP API directly with `browser_evaluate` and `fetch`.
 
@@ -24,7 +24,7 @@ If no focus is given, cover accounts, wallet, Nebula Reels and responsible gamin
 - **Invalid input:** zero, negative, decimal, text, empty, very long, malformed JSON
 - **Money invariants:** balance = sum of the ledger, `balanceAfter` chain, UI balance = API balance
 - **State and sequence:** limit then deposit, several deposits in a row, break then logout and login, reload mid-flow
-- **Responsible gaming:** can a limit or a break be bypassed, shortened or ignored?
+- **Responsible gaming:** can a limit, a break, a self-exclusion or a reality check be bypassed, shortened or ignored? Check every action each one should block, and every action it should leave open
 - **Identity and security:** look-alike usernames, error messages that reveal internals, data from other players
 
 ## Output

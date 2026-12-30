@@ -1,7 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // A separate port so test runs never touch a dev server you have open on 3000.
-const PORT = 3100;
+// Override it with TEST_PORT to run two suites (for example correct and buggy) side by side.
+const PORT = Number(process.env.TEST_PORT ?? 3100);
 // `npm run test:buggy` runs the same suite against the app with every seeded bug on.
 const BUGS = process.env.BUGS ?? (process.env.npm_lifecycle_event === 'test:buggy' ? 'all' : '');
 

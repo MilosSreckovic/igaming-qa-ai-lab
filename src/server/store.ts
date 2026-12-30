@@ -16,6 +16,17 @@ export interface Transaction {
 export interface Limits {
   dailyDepositLimit: number | null;
   coolOffUntil: string | null;
+  selfExcludedUntil: string | null;
+  /** Minutes of play between reality checks, or null when reminders are off. */
+  realityCheckMinutes: number | null;
+}
+
+/** Play since the last reality check. It belongs to the player, not to the login session. */
+export interface PlayPeriod {
+  startedAt: string;
+  lastSpinAt: string;
+  wagered: number;
+  won: number;
 }
 
 export interface Player {
@@ -26,6 +37,7 @@ export interface Player {
   balance: number;
   transactions: Transaction[];
   limits: Limits;
+  play: PlayPeriod | null;
 }
 
 const players = new Map<string, Player>();
@@ -45,7 +57,8 @@ export function createPlayer(username: string, password: string, birthDate: stri
     birthDate,
     balance,
     transactions: [],
-    limits: { dailyDepositLimit: null, coolOffUntil: null },
+    limits: { dailyDepositLimit: null, coolOffUntil: null, selfExcludedUntil: null, realityCheckMinutes: null },
+    play: null,
   };
   players.set(username, player);
   return player;
@@ -117,6 +130,33 @@ export function depositedToday(player: Player, now = new Date()): number {
 
 export function isCoolOffActive(player: Player, now = new Date()): boolean {
   return player.limits.coolOffUntil !== null && new Date(player.limits.coolOffUntil) > now;
+}
+
+export function isSelfExcluded(player: Player, now = new Date()): boolean {
+  return player.limits.selfExcludedUntil !== null && new Date(player.limits.selfExcludedUntil) > now;
+}
+
+/** After this long without a spin the player has taken a break, so the play time starts again from zero. */
+export const PLAY_GAP_MINUTES = 30;
+
+function currentPlay(player: Player, now: Date): PlayPeriod | null {
+  if (!player.play) return null;
+  const idleMs = now.getTime() - new Date(player.play.lastSpinAt).getTime();
+  return idleMs >= PLAY_GAP_MINUTES * 60_000 ? null : player.play;
+}
+
+export function recordPlay(player: Player, bet: number, win: number, now = new Date()): void {
+  const play = currentPlay(player, now) ?? { startedAt: now.toISOString(), lastSpinAt: '', wagered: 0, won: 0 };
+  player.play = { ...play, lastSpinAt: now.toISOString(), wagered: play.wagered + bet, won: play.won + win };
+}
+
+export function realityCheck(player: Player, now = new Date()) {
+  const play = currentPlay(player, now);
+  const minutesPlayed = play ? Math.floor((now.getTime() - new Date(play.startedAt).getTime()) / 60_000) : 0;
+  const interval = player.limits.realityCheckMinutes;
+  const wagered = play?.wagered ?? 0;
+  const won = play?.won ?? 0;
+  return { due: interval !== null && minutesPlayed >= interval, minutesPlayed, wagered, won, net: won - wagered };
 }
 
 export function resetStore(): void {

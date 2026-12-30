@@ -2,7 +2,7 @@
 
 > **AI testers: do not read this file.** The `/explore` session is black-box on purpose.
 
-The app has five deliberate defects. All of them are **off by default**, so `npm run dev` and `npm test` run the correct app.
+The app has eight deliberate defects: five from the first version and three added with self-exclusion and reality checks. All of them are **off by default**, so `npm run dev` and `npm test` run the correct app.
 
 | How | Command |
 |---|---|
@@ -19,8 +19,13 @@ The app has five deliberate defects. All of them are **off by default**, so `npm
 | `withdraw-balance-after` | Wallet | **Medium** | A withdrawal transaction records the balance *before* the withdrawal as `balanceAfter`. The balance is right, the history is wrong. | Yes: 2 tests in `api/wallet.spec.ts` |
 | `username-case` | Accounts | **High** | `PLAYER1` can register next to `player1`. Someone can pose as another player, which also matters for support, chargebacks and KYC. | Yes, **since the AI session**: 4 tests in `api/auth.spec.ts` |
 | `error-leak` | Security | **Medium** | Malformed JSON gets an HTML error page with a stack trace that shows internal file paths. | Yes, **since the AI session**: 4 tests in `api/errors.spec.ts` |
+| `exclusion-deposit` | Responsible gaming | **Critical** | A self-excluded player cannot play but can still deposit. | Yes: `api/self-exclusion.spec.ts` and `e2e/player-protection.spec.ts` |
+| `exclusion-shorten` | Responsible gaming | **Critical** | Starting a 6 month exclusion during a 5 year one replaces it, so the exclusion gets shorter. | Yes: `api/self-exclusion.spec.ts` |
+| `reality-check-reset` | Responsible gaming | **High** | Logging in again restarts the play clock, so a player can avoid every reminder. | Yes: `api/reality-check.spec.ts` |
 
-## Results
+The last three were written by the same author, at the same time, as the tests that catch them. That the suite catches them shows the tests work, not that the suite would find unknown bugs. The fair comparison is whether a black-box AI session finds them without seeing this file.
+
+## Results of the first round (five bugs, December 4, 2026)
 
 | Run | Before the AI session | After the AI session |
 |---|---|---|
@@ -31,6 +36,8 @@ The app has five deliberate defects. All of them are **off by default**, so `npm
 
 1. The scripted suite was written first and caught 3 of the 5 bugs.
 2. The AI exploratory session (`/explore`, Playwright MCP plus the test-data MCP server) found **all 5**, including the 2 the suite had missed: look-alike usernames and the stack-trace leak. The report is in [`reports/exploratory-session-2026-12-04.md`](../reports/exploratory-session-2026-12-04.md).
-3. Those two bugs became regression tests, so the suite now catches all 5.
+3. Those two bugs became regression tests, so the suite caught all 5.
+
+Current numbers, with all eight bugs: `npm test` 175 passed (182 on Linux), `npm run test:buggy` 19 failed, 8 of 8 bugs caught.
 
 That is the point of the demo: scripted tests check what we thought of in advance, exploratory testing finds what we did not think of, and every bug it finds feeds back into the scripted suite.

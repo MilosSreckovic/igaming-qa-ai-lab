@@ -10,6 +10,9 @@ import {
   getPlayer,
   getPlayerByToken,
   isCoolOffActive,
+  isSelfExcluded,
+  realityCheck,
+  recordPlay,
   resetStore,
   usernameTaken,
   verifyLogin,
@@ -32,6 +35,8 @@ import { bug } from './bugs.js';
 
 export const MAX_DEPOSIT = 10_000;
 export const COOL_OFF_HOURS = [1, 24, 168];
+export const SELF_EXCLUSION_MONTHS = [6, 12, 60];
+export const REALITY_CHECK_MINUTES = [15, 30, 60];
 const MIN_AGE = 18;
 
 const publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public');
@@ -74,6 +79,7 @@ function publicProfile(player: Player) {
     currency: 'CR',
     limits: player.limits,
     depositedToday: depositedToday(player),
+    realityCheck: realityCheck(player),
   };
 }
 
@@ -111,6 +117,7 @@ export function createApp({ testApi = true } = {}) {
     const { username, password } = req.body ?? {};
     const player = typeof username === 'string' && typeof password === 'string' ? verifyLogin(username, password) : undefined;
     if (!player) return fail(res, 401, 'INVALID_CREDENTIALS', 'Wrong username or password.');
+    if (bug('reality-check-reset')) player.play = null;
     res.json({ token: createSession(player.username), username: player.username });
   });
 
@@ -141,6 +148,9 @@ export function createApp({ testApi = true } = {}) {
   app.post('/api/wallet/deposit', requireAuth, (req, res) => {
     const player = currentPlayer(res);
     const { amount } = req.body ?? {};
+    if (isSelfExcluded(player) && !bug('exclusion-deposit')) {
+      return fail(res, 403, 'SELF_EXCLUDED', 'Deposits are blocked during your self-exclusion.');
+    }
     if (isCoolOffActive(player)) return fail(res, 403, 'COOL_OFF_ACTIVE', 'Deposits are blocked during your break.');
     if (!isPositiveInt(amount) || amount > MAX_DEPOSIT) {
       return fail(res, 422, 'INVALID_AMOUNT', `Amount must be a whole number from 1 to ${MAX_DEPOSIT}.`);
@@ -191,6 +201,46 @@ export function createApp({ testApi = true } = {}) {
     res.json(player.limits);
   });
 
+  // Withdrawals stay open during self-exclusion: players must always be able to take their money out.
+  app.post('/api/limits/self-exclusion', requireAuth, (req, res) => {
+    const player = currentPlayer(res);
+    const { months, confirm } = req.body ?? {};
+    if (!SELF_EXCLUSION_MONTHS.includes(months)) {
+      return fail(res, 422, 'INVALID_SELF_EXCLUSION', `Choose one of: ${SELF_EXCLUSION_MONTHS.join(', ')} months.`);
+    }
+    if (confirm !== true) {
+      return fail(res, 422, 'CONFIRMATION_REQUIRED', 'Confirm that you understand self-exclusion cannot be cancelled.');
+    }
+    const requested = new Date();
+    requested.setUTCMonth(requested.getUTCMonth() + months);
+    // Like a break, a running self-exclusion can be extended but never shortened.
+    const current = player.limits.selfExcludedUntil ? new Date(player.limits.selfExcludedUntil) : null;
+    const keepCurrent = current && current > requested && !bug('exclusion-shorten');
+    player.limits.selfExcludedUntil = (keepCurrent ? current : requested).toISOString();
+    res.json(player.limits);
+  });
+
+  app.put('/api/limits/reality-check', requireAuth, (req, res) => {
+    const player = currentPlayer(res);
+    const { minutes } = req.body ?? {};
+    if (minutes !== null && !REALITY_CHECK_MINUTES.includes(minutes)) {
+      return fail(res, 422, 'INVALID_REALITY_CHECK', `Choose null or one of: ${REALITY_CHECK_MINUTES.join(', ')} minutes.`);
+    }
+    // Otherwise a player could skip a pending reminder by switching reminders off.
+    if (realityCheck(player).due) {
+      return fail(res, 409, 'REALITY_CHECK_DUE', 'Confirm your current reality check before changing this setting.');
+    }
+    player.limits.realityCheckMinutes = minutes;
+    res.json(player.limits);
+  });
+
+  app.post('/api/reality-check/acknowledge', requireAuth, (_req, res) => {
+    const player = currentPlayer(res);
+    if (!realityCheck(player).due) return fail(res, 409, 'NO_REALITY_CHECK_DUE', 'There is no reality check to confirm.');
+    player.play = null;
+    res.json(realityCheck(player));
+  });
+
   // ---------- Game ----------
   app.get('/api/games/nebula-reels/paytable', (_req, res) => {
     res.json({ symbols: SYMBOLS, threeOfAKind: PAYTABLE, twoStars: TWO_STARS_MULTIPLIER, minBet: MIN_BET, maxBet: MAX_BET });
@@ -199,7 +249,11 @@ export function createApp({ testApi = true } = {}) {
   app.post('/api/games/nebula-reels/spin', requireAuth, (req, res) => {
     const player = currentPlayer(res);
     const { bet } = req.body ?? {};
+    if (isSelfExcluded(player)) return fail(res, 403, 'SELF_EXCLUDED', 'Playing is blocked during your self-exclusion.');
     if (isCoolOffActive(player)) return fail(res, 403, 'COOL_OFF_ACTIVE', 'Playing is blocked during your break.');
+    if (realityCheck(player).due) {
+      return fail(res, 403, 'REALITY_CHECK_DUE', 'Time for a reality check. Confirm it to continue playing.');
+    }
     if (!isPositiveInt(bet) || bet < MIN_BET || bet > MAX_BET) {
       return fail(res, 422, 'INVALID_BET', `Bet must be a whole number from ${MIN_BET} to ${MAX_BET}.`);
     }
@@ -215,6 +269,7 @@ export function createApp({ testApi = true } = {}) {
     } else if (win > 0) {
       addTransaction(player, 'win', win, { game: 'nebula-reels', roundId, reels });
     }
+    recordPlay(player, bet, win);
     res.json({ roundId, reels, bet, win, balance: player.balance });
   });
 
@@ -248,10 +303,30 @@ export function createApp({ testApi = true } = {}) {
     test.post('/players/:username/limits', (req, res) => {
       const player = getPlayer(req.params.username);
       if (!player) return fail(res, 404, 'PLAYER_NOT_FOUND', 'No such player.');
-      const { dailyDepositLimit, coolOffUntil } = req.body ?? {};
+      const { dailyDepositLimit, coolOffUntil, selfExcludedUntil, realityCheckMinutes } = req.body ?? {};
       if (dailyDepositLimit !== undefined) player.limits.dailyDepositLimit = dailyDepositLimit;
       if (coolOffUntil !== undefined) player.limits.coolOffUntil = coolOffUntil;
+      if (selfExcludedUntil !== undefined) player.limits.selfExcludedUntil = selfExcludedUntil;
+      if (realityCheckMinutes !== undefined) player.limits.realityCheckMinutes = realityCheckMinutes;
       res.json(player.limits);
+    });
+
+    // Pretend the current play period started this many minutes ago, so tests do not have to wait.
+    test.post('/players/:username/play-time', (req, res) => {
+      const player = getPlayer(req.params.username);
+      if (!player) return fail(res, 404, 'PLAYER_NOT_FOUND', 'No such player.');
+      const { minutes, idleMinutes = 0 } = req.body ?? {};
+      if (![minutes, idleMinutes].every((m) => typeof m === 'number' && Number.isInteger(m) && m >= 0) || idleMinutes > minutes) {
+        return fail(res, 422, 'INVALID_PLAY_TIME', 'Minutes must be whole numbers >= 0, and idleMinutes cannot exceed minutes.');
+      }
+      const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
+      player.play = {
+        startedAt: ago(minutes),
+        lastSpinAt: ago(idleMinutes),
+        wagered: player.play?.wagered ?? 0,
+        won: player.play?.won ?? 0,
+      };
+      res.json(realityCheck(player));
     });
 
     test.post('/rng/seed', (req, res) => {

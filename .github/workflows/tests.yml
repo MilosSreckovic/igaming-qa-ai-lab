@@ -62,7 +62,7 @@ jobs:
 
       - name: Playwright tests (buggy app, must FAIL)
         if: ${{ !inputs.update_snapshots }}
-        # The same suite against the app with the 5 seeded bugs switched on.
+        # The same suite against the app with the seeded bugs switched on.
         # If it passes, the suite has stopped catching them, which is the failure here.
         run: |
           if npm run test:buggy -- --reporter=line; then

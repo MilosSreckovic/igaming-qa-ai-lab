@@ -58,6 +58,17 @@
         <span class="reel" data-testid="reel-1">?</span>
         <span class="reel" data-testid="reel-2">?</span>
       </div>
+      <section class="card reality-check" data-testid="reality-check" aria-labelledby="reality-check-title" hidden>
+        <h3 id="reality-check-title">Reality check</h3>
+        <p>You have been playing for <strong data-testid="rc-minutes">0</strong> minutes.</p>
+        <p>
+          Wagered: <strong data-testid="rc-wagered">0</strong> CR,
+          won: <strong data-testid="rc-won">0</strong> CR,
+          net: <strong data-testid="rc-net">0</strong> CR
+        </p>
+        <button type="button" data-testid="rc-continue">Continue playing</button>
+        <button type="button" class="secondary" data-testid="rc-break">Take a break</button>
+      </section>
       <form id="spin-form" class="spin-controls">
         <label>Bet (CR) <input name="bet" type="number" min="1" max="100" step="1" value="1" required data-testid="bet-input"></label>
         <button type="submit" data-testid="spin-button">Spin</button>
@@ -116,6 +127,32 @@
             </select>
           </label>
           <button type="submit" data-testid="cooloff-submit">Start break</button>
+        </form>
+        <form id="reality-form" class="card">
+          <h3>Reality check</h3>
+          <p>Current reminder: <strong data-testid="reality-status">off</strong></p>
+          <label>Remind me every
+            <select name="minutes" data-testid="reality-select">
+              <option value="">Off</option>
+              <option value="15">15 minutes</option>
+              <option value="30">30 minutes</option>
+              <option value="60">60 minutes</option>
+            </select>
+          </label>
+          <button type="submit" data-testid="reality-submit">Save reminder</button>
+        </form>
+        <form id="exclusion-form" class="card">
+          <h3>Self-exclusion</h3>
+          <p>Status: <strong data-testid="exclusion-status">not active</strong></p>
+          <label>Length
+            <select name="months" data-testid="exclusion-select">
+              <option value="6">6 months</option>
+              <option value="12">1 year</option>
+              <option value="60">5 years</option>
+            </select>
+          </label>
+          <label class="check"><input name="confirm" type="checkbox" data-testid="exclusion-confirm"> I understand this blocks deposits and play and cannot be cancelled or shortened.</label>
+          <button type="submit" data-testid="exclusion-submit">Exclude me</button>
         </form>
       </div>
       <p class="error" role="alert" data-testid="limits-error" hidden></p>
